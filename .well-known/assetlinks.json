@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.hafez5.accessibility",
+        "sha256_cert_fingerprints": ["D6:33:4A:2C:41:26:A4:85:CD:0D:08:99:F5:02:A7:65:20:B7:E0:DA:92:5E:91:B7:2D:0E:31:48:68:B7:5C:5E"]
+      }
+    }]
