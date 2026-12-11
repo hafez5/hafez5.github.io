@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>مساعدة ذوي الاحتياجات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#eef4f3; --surface:#ffffff; --surface2:#e2edeb;
+    --ink:#0f2a2c; --muted:#4d6668; --line:#c9dcd9;
+    --primary:#0b6e63; --primary-ink:#ffffff; --primary-soft:#d7ece8;
+    --accent:#b97a0a; --accent-soft:#fbeed3;
+    --danger:#b3261e; --danger-soft:#fbe3e1;
+    --radius:18px; --fs:1;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1618; --surface:#142527; --surface2:#1b3234;
+      --ink:#ecf5f3; --muted:#a7c0bd; --line:#2a4446;
+      --primary:#1fa38f; --primary-ink:#06231e; --primary-soft:#173d38;
+      --accent:#f0b44a; --accent-soft:#3a2d12;
+      --danger:#ff8a80; --danger-soft:#3d1a17;
+    }
+  }
+  body.hc{
+    --bg:#000000; --surface:#000000; --surface2:#111111;
+    --ink:#ffffff; --muted:#f5f5f5; --line:#ffffff;
+    --primary:#ffe600; --primary-ink:#000000; --primary-soft:#222200;
+    --accent:#ffe600; --accent-soft:#222200;
+    --danger:#ff5252; --danger-soft:#220000;
+  }
+  *{box-sizing:border-box}
+  html{font-size:calc(17px * var(--fs))}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    line-height:1.65;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+  button,select,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  /* ---------- top ---------- */
+  .intro{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin:6px 0 18px}
+  .intro h1{font-size:1.75rem;line-height:1.3;margin:0 0 4px;font-weight:700}
+  .intro p{margin:0;color:var(--muted);max-width:34em}
+  .a11y-bar{display:flex;gap:8px;flex-wrap:wrap}
+  .a11y-bar button{
+    min-height:48px;min-width:52px;padding:8px 14px;border-radius:999px;
+    border:2px solid var(--line);background:var(--surface);font-weight:600;
+  }
+  .a11y-bar button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+
+  /* ---------- tool picker ---------- */
+  .tools{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  @media(min-width:720px){.tools{grid-template-columns:repeat(5,1fr)}}
+  .tool-btn{
+    display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:right;
+    min-height:104px;padding:16px;border-radius:var(--radius);
+    border:2px solid var(--line);background:var(--surface);
+  }
+  .tool-btn svg{width:30px;height:30px;stroke:var(--primary);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tool-btn b{font-size:1.1rem;line-height:1.35}
+  .tool-btn span{color:var(--muted);font-size:.88rem;line-height:1.5}
+  .tool-btn[aria-selected="true"]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+  .tool-btn[aria-selected="true"] svg{stroke:var(--primary-ink)}
+  .tool-btn[aria-selected="true"] span{color:var(--primary-ink);opacity:.85}
+  .tool-btn.sos{grid-column:span 2}
+  @media(min-width:720px){.tool-btn.sos{grid-column:auto}}
+  .tool-btn.sos svg{stroke:var(--danger)}
+  .tool-btn.sos[aria-selected="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
+  body.hc .tool-btn.sos[aria-selected="true"]{color:#000}
+  .tool-btn.sos[aria-selected="true"] svg{stroke:#fff}
+  body.hc .tool-btn.sos[aria-selected="true"] svg{stroke:#000}
+  .tool-btn.sos[aria-selected="true"] span{color:#fff}
+  body.hc .tool-btn.sos[aria-selected="true"] span{color:#000}
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--surface);border:2px solid var(--line);border-radius:22px;padding:22px 18px}
+  .panel[hidden]{display:none}
+  .panel h2{margin:0 0 6px;font-size:1.4rem}
+  .panel .hint{margin:0 0 16px;color:var(--muted)}
+  label{display:block;font-weight:600;margin:14px 0 6px}
+  textarea,input[type="text"],select{
+    width:100%;border:2px solid var(--line);border-radius:14px;background:var(--bg);
+    padding:14px;min-height:56px;
+  }
+  textarea{min-height:130px;resize:vertical;font-size:1.1rem}
+  select{min-height:56px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .btn{
+    min-height:58px;padding:12px 22px;border-radius:14px;border:2px solid var(--line);
+    background:var(--surface);font-weight:700;font-size:1.05rem;
+    display:inline-flex;align-items:center;gap:10px;justify-content:center;text-decoration:none;color:var(--ink);
+  }
+  .btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .btn.main{background:var(--primary);border-color:var(--primary);color:var(--primary-ink);flex:1}
+  .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;flex:1}
+  body.hc .btn.danger{color:#000}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn.recording{background:var(--danger);border-color:var(--danger);color:#fff}
+  body.hc .btn.recording{color:#000}
+  .status{margin-top:14px;min-height:1.6em;color:var(--muted);font-weight:500}
+  .status.err{color:var(--danger)}
+  input[type="range"]{width:100%;min-height:44px;accent-color:var(--primary)}
+  .two{display:grid;gap:0 16px}
+  @media(min-width:640px){.two{grid-template-columns:1fr 1fr}}
+
+  /* live transcript */
+  .transcript{
+    border:2px dashed var(--line);border-radius:16px;background:var(--bg);
+    padding:18px;min-height:170px;font-size:1.45rem;line-height:1.8;font-weight:600;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .transcript .interim{color:var(--muted);font-weight:400}
+  .transcript .empty{color:var(--muted);font-weight:400;font-size:1.05rem}
+  .pulse-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--danger);margin-inline-end:8px;vertical-align:middle}
+  @media(prefers-reduced-motion:no-preference){
+    .pulse-dot{animation:pulse 1.1s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  }
+
+  /* phrases */
+  .phrases{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:6px}
+  @media(min-width:640px){.phrases{grid-template-columns:repeat(3,1fr)}}
+  .phrase{
+    min-height:76px;padding:14px;border-radius:16px;border:2px solid var(--line);
+    background:var(--primary-soft);font-weight:700;font-size:1.08rem;line-height:1.5;text-align:center;
+  }
+  .phrase:active{background:var(--primary);color:var(--primary-ink)}
+  .phrase.urgent{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+  body.hc .phrase.urgent{color:var(--danger)}
+  .phrase.urgent:active{background:var(--danger);color:#fff}
+  body.hc .phrase.urgent:active{color:#000}
+  h3.group{margin:22px 0 10px;font-size:1.05rem;color:var(--muted)}
+
+  /* magnifier */
+  .cam-box{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;border:2px solid var(--line)}
+  .cam-box video{width:100%;height:100%;object-fit:cover;display:block;transform-origin:center}
+  .cam-box .cam-off{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#fff;text-align:center;padding:20px;font-weight:600;background:#12262a;
+  }
+  .big-text-out{
+    border:2px solid var(--line);border-radius:16px;background:var(--bg);
+    padding:20px;min-height:120px;font-weight:700;line-height:1.5;word-break:break-word;
+  }
+
+  /* emergency */
+  .sos-big{
+    width:100%;min-height:120px;border-radius:20px;border:none;
+    background:var(--danger);color:#fff;font-size:1.7rem;font-weight:700;padding:20px;
+  }
+  body.hc .sos-big{color:#000}
+  .sos-big small{display:block;font-size:1rem;font-weight:500;opacity:.9;margin-top:4px}
+  .call-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  @media(max-width:520px){.call-grid{grid-template-columns:1fr}}
+  .call-grid .btn{flex-direction:column;gap:2px;padding:16px 10px}
+  .call-grid .num{font-size:1.6rem;font-weight:700;line-height:1.2}
+  .note{background:var(--accent-soft);border-radius:14px;padding:14px 16px;margin-top:18px}
+
+  /* big overlay */
+  .overlay{
+    position:fixed;inset:0;z-index:50;background:var(--ink);color:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:28px;gap:26px;
+    -webkit-user-select:none;user-select:none;
+  }
+  body.hc .overlay{background:#000;color:#ffe600}
+  .overlay[hidden]{display:none}
+  .overlay .msg{font-size:clamp(2.2rem,9vw,4.5rem);font-weight:700;line-height:1.45;word-break:break-word}
+  .overlay button{
+    min-height:60px;padding:12px 34px;border-radius:999px;border:3px solid currentColor;
+    background:transparent;color:inherit;font-weight:700;font-size:1.1rem;
+  }
+  .overlay.alarm{background:var(--danger);color:#fff}
+  body.hc .overlay.alarm{background:#000;color:#ff5252}
+  @media(prefers-reduced-motion:no-preference){
+    .overlay.alarm{animation:alarmPulse 1.6s ease-in-out infinite}
+    @keyframes alarmPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+  }
+  footer{margin-top:26px;color:var(--muted);text-align:center;font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="intro">
+    <div>
+      <h1>أدوات تساعدك تتواصل</h1>
+      <p>اختار الأداة اللي تناسبك: نسمعك، نقرالك، نتكلم بدالك، أو نكبّر لك أي حاجة.</p>
+    </div>
+    <div class="a11y-bar" role="group" aria-label="إعدادات العرض">
+      <button type="button" id="fontDown" aria-label="تصغير الخط">أ−</button>
+      <button type="button" id="fontUp" aria-label="تكبير الخط">أ+</button>
+      <button type="button" id="contrastBtn" aria-pressed="false">تباين عالي</button>
+    </div>
+  </div>
+
+  <nav class="tools" role="tablist" aria-label="الأدوات">
+    <button type="button" class="tool-btn" role="tab" id="tab-read" aria-selected="true" aria-controls="panel-read" data-panel="panel-read">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <b>اقرأ لي</b><span>للمكفوفين وضعاف البصر</span>
+    </button>
+    <button type="button" class="tool-btn" role="tab" id="tab-listen" aria-selected="false" aria-controls="panel-listen" data-panel="panel-listen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      <b>اسمع واكتب</b><span>للصم وضعاف السمع</span>
+    </button>
+    <button type="button" class="tool-btn" role="tab" id="tab-talk" aria-selected="false" aria-controls="panel-talk" data-panel="panel-talk">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.9A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/></svg>
+      <b>كلّم الناس</b><span>لمن لا يستطيع الكلام</span>
+    </button>
+    <button type="button" class="tool-btn" role="tab" id="tab-zoom" aria-selected="false" aria-controls="panel-zoom" data-panel="panel-zoom">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg>
+      <b>كبّر لي</b><span>عدسة مكبرة بالكاميرا</span>
+    </button>
+    <button type="button" class="tool-btn sos" role="tab" id="tab-sos" aria-selected="false" aria-controls="panel-sos" data-panel="panel-sos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9.2"/></svg>
+      <b>طوارئ</b><span>اطلب المساعدة بسرعة</span>
+    </button>
+  </nav>
+
+  <!-- ============ اقرأ لي ============ -->
+  <section class="panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
+    <h2>اقرأ لي بصوت عالي</h2>
+    <p class="hint">الصق أو اكتب أي نص، وهنقراه لك بصوت واضح. تقدر تتحكم في سرعة الكلام.</p>
+    <label for="readText">النص اللي عايز تسمعه</label>
+    <textarea id="readText" placeholder="اكتب أو الصق النص هنا…"></textarea>
+    <div class="two">
+      <div>
+        <label for="voiceSel">الصوت</label>
+        <select id="voiceSel"><option value="">الصوت الافتراضي</option></select>
+      </div>
+      <div>
+        <label for="rateRange">سرعة الكلام: <span id="rateVal">عادية</span></label>
+        <input type="range" id="rateRange" min="0.5" max="1.6" step="0.1" value="1" />
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn main" id="speakBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>
+        اقرأ الآن
+      </button>
+      <button type="button" class="btn" id="pauseBtn">إيقاف مؤقت</button>
+      <button type="button" class="btn" id="stopBtn">إيقاف</button>
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="pasteBtn">الصق من الحافظة</button>
+      <button type="button" class="btn" id="clearReadBtn">امسح النص</button>
+    </div>
+    <p class="status" id="readStatus" aria-live="polite"></p>
+  </section>
+
+  <!-- ============ اسمع واكتب ============ -->
+  <section class="panel" id="panel-listen" role="tabpanel" aria-labelledby="tab-listen" hidden>
+    <h2>اسمع واكتب</h2>
+    <p class="hint">وجّه الموبايل ناحية اللي بيكلمك، وكلامه هيظهر مكتوب هنا بخط كبير أول بأول.</p>
+    <label for="langSel">لغة الكلام</label>
+    <select id="langSel">
+      <option value="ar-EG" selected>العربية (مصر)</option>
+      <option value="ar-SA">العربية (السعودية)</option>
+      <option value="ar-AE">العربية (الإمارات)</option>
+      <option value="en-US">English (US)</option>
+      <option value="en-GB">English (UK)</option>
+    </select>
+    <div class="row">
+      <button type="button" class="btn main" id="micBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+        <span id="micLabel">ابدأ الاستماع</span>
+      </button>
+      <button type="button" class="btn" id="copyBtn">انسخ الكلام</button>
+      <button type="button" class="btn" id="clearListenBtn">امسح</button>
+    </div>
+    <p class="status" id="listenStatus" aria-live="polite"></p>
+    <div class="transcript" id="transcript" aria-live="polite"><span class="empty">الكلام هيظهر هنا…</span></div>
+  </section>
+
+  <!-- ============ كلّم الناس ============ -->
+  <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
+    <h2>كلّم الناس</h2>
+    <p class="hint">دوس على أي جملة: هتتقال بصوت عالي وتظهر بخط كبير عشان اللي قدامك يقراها.</p>
+
+    <h3 class="group">احتياجات سريعة</h3>
+    <div class="phrases" data-group="quick"></div>
+
+    <h3 class="group">في الشارع والمواصلات</h3>
+    <div class="phrases" data-group="street"></div>
+
+    <h3 class="group">عند الدكتور</h3>
+    <div class="phrases" data-group="doctor"></div>
+
+    <label for="customPhrase">أو اكتب جملتك بنفسك</label>
+    <input type="text" id="customPhrase" placeholder="اكتب هنا اللي عايز تقوله…" />
+    <div class="row">
+      <button type="button" class="btn main" id="sayCustomBtn">قولها واعرضها كبيرة</button>
+    </div>
+    <p class="status" id="talkStatus" aria-live="polite"></p>
+  </section>
+
+  <!-- ============ كبّر لي ============ -->
+  <section class="panel" id="panel-zoom" role="tabpanel" aria-labelledby="tab-zoom" hidden>
+    <h2>عدسة مكبرة</h2>
+    <p class="hint">شغّل الكاميرا ووجّهها على أي ورقة أو دواء أو سعر، وكبّر بالمنزلق اللي تحت.</p>
+    <div class="cam-box">
+      <video id="camVideo" playsinline muted></video>
+      <div class="cam-off" id="camOff">الكاميرا لسه مش شغالة</div>
+    </div>
+    <label for="zoomRange">التكبير: <span id="zoomVal">×1</span></label>
+    <input type="range" id="zoomRange" min="1" max="5" step="0.25" value="1" />
+    <div class="row">
+      <button type="button" class="btn main" id="camBtn">شغّل الكاميرا</button>
+      <button type="button" class="btn" id="torchBtn" disabled>الكشاف</button>
+    </div>
+    <p class="status" id="camStatus" aria-live="polite"></p>
+
+    <h3 class="group">أو كبّر أي نص مكتوب</h3>
+    <label for="zoomText">اكتب النص</label>
+    <input type="text" id="zoomText" placeholder="اكتب هنا وهيظهر كبير تحت…" />
+    <label for="textZoomRange">حجم الخط</label>
+    <input type="range" id="textZoomRange" min="1.4" max="4.5" step="0.2" value="2.2" />
+    <div class="big-text-out" id="bigTextOut" style="font-size:2.2rem">النص هيظهر هنا كبير</div>
+  </section>
+
+  <!-- ============ طوارئ ============ -->
+  <section class="panel" id="panel-sos" role="tabpanel" aria-labelledby="tab-sos" hidden>
+    <h2>طوارئ</h2>
+    <p class="hint">لو محتاج مساعدة فورًا، دوس على الزر الأحمر الكبير: هيعرض رسالة واضحة، وينادي بصوت عالي، ويهز الموبايل.</p>
+    <button type="button" class="sos-big" id="sosBtn">
+      أحتاج مساعدة الآن
+      <small>دوس هنا لطلب المساعدة بصوت عالي</small>
+    </button>
+    <div class="call-grid">
+      <a class="btn" href="tel:123"><span>الإسعاف</span><span class="num">123</span></a>
+      <a class="btn" href="tel:122"><span>الشرطة</span><span class="num">122</span></a>
+      <a class="btn" href="tel:180"><span>المطافئ</span><span class="num">180</span></a>
+    </div>
+    <div class="note">أرقام الطوارئ دي خاصة بمصر. لو أنت في بلد تانية، اتصل برقم الطوارئ المحلي عندك.</div>
+  </section>
+
+  <footer>ربنا يحفظك ويعينك — الأدوات دي شغالة من متصفحك مباشرة، والميكروفون والكاميرا بيشتغلوا بس لما تدوس عليهم.</footer>
+</div>
+
+<!-- big message overlay -->
+<div class="overlay" id="overlay" hidden role="alertdialog" aria-label="رسالة كبيرة">
+  <div class="msg" id="overlayMsg"></div>
+  <button type="button" id="overlayClose">إغلاق</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- display settings ---------- */
+  var fs = 1;
+  function applyFs(){
+    document.documentElement.style.setProperty("--fs", fs);
+  }
+  $("fontUp").addEventListener("click", function(){ fs = Math.min(1.5, +(fs + 0.1).toFixed(2)); applyFs(); });
+  $("fontDown").addEventListener("click", function(){ fs = Math.max(0.85, +(fs - 0.1).toFixed(2)); applyFs(); });
+  $("contrastBtn").addEventListener("click", function(){
+    var on = document.body.classList.toggle("hc");
+    this.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  /* ---------- tabs ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tool-btn"));
+  tabs.forEach(function(tab){
+    tab.addEventListener("click", function(){
+      tabs.forEach(function(t){ t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
+      tabs.forEach(function(t){ $(t.getAttribute("data-panel")).hidden = (t !== tab); });
+    });
+  });
+
+  /* ---------- text to speech ---------- */
+  var synth = window.speechSynthesis || null;
+  var voices = [];
+  function loadVoices(){
+    if(!synth) return;
+    voices = synth.getVoices() || [];
+    var sel = $("voiceSel");
+    var current = sel.value;
+    sel.innerHTML = '<option value="">الصوت الافتراضي</option>';
+    var arabic = voices.filter(function(v){ return /^ar/i.test(v.lang); });
+    var list = arabic.length ? arabic : voices;
+    list.forEach(function(v){
+      var o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = v.name + " (" + v.lang + ")";
+      sel.appendChild(o);
+    });
+    sel.value = current;
+  }
+  if(synth){
+    loadVoices();
+    if(typeof synth.onvoiceschanged !== "undefined") synth.onvoiceschanged = loadVoices;
+  }
+
+  function speak(text, opts){
+    opts = opts || {};
+    if(!synth) return false;
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = opts.lang || "ar-EG";
+    u.rate = opts.rate || 1;
+    var chosen = $("voiceSel").value;
+    if(chosen){
+      for(var i = 0; i < voices.length; i++){
+        if(voices[i].name === chosen){ u.voice = voices[i]; u.lang = voices[i].lang; break; }
+      }
+    } else {
+      for(var j = 0; j < voices.length; j++){
+        if(/^ar/i.test(voices[j].lang)){ u.voice = voices[j]; u.lang = voices[j].lang; break; }
+      }
+    }
+    if(opts.onend) u.onend = opts.onend;
+    if(opts.onerror) u.onerror = opts.onerror;
+    synth.speak(u);
+    return true;
+  }
+
+  var rateNames = function(r){
+    if(r <= 0.7) return "بطيئة جدًا";
+    if(r < 1) return "بطيئة";
+    if(r === 1) return "عادية";
+    if(r <= 1.3) return "سريعة";
+    return "سريعة جدًا";
+  };
+  $("rateRange").addEventListener("input", function(){
+    $("rateVal").textContent = rateNames(parseFloat(this.value));
+  });
+
+  $("speakBtn").addEventListener("click", function(){
+    var text = $("readText").value.trim();
+    var st = $("readStatus");
+    st.className = "status";
+    if(!text){ st.textContent = "اكتب أو الصق نص الأول، وبعدين دوس اقرأ الآن."; return; }
+    if(!synth){ st.className = "status err"; st.textContent = "المتصفح ده مش بيدعم القراءة الصوتية. جرّب متصفح كروم."; return; }
+    st.textContent = "بنقرأ دلوقتي…";
+    speak(text, {
+      rate: parseFloat($("rateRange").value),
+      onend: function(){ st.textContent = "خلصنا القراءة."; },
+      onerror: function(){ st.className = "status err"; st.textContent = "حصلت مشكلة أثناء القراءة، جرّب تاني."; }
+    });
+  });
+  $("pauseBtn").addEventListener("click", function(){
+    if(!synth) return;
+    if(synth.paused){ synth.resume(); this.textContent = "إيقاف مؤقت"; $("readStatus").textContent = "بنكمّل القراءة…"; }
+    else if(synth.speaking){ synth.pause(); this.textContent = "كمّل القراءة"; $("readStatus").textContent = "القراءة واقفة مؤقتًا."; }
+  });
+  $("stopBtn").addEventListener("click", function(){
+    if(synth) synth.cancel();
+    $("pauseBtn").textContent = "إيقاف مؤقت";
+    $("readStatus").textContent = "وقفنا القراءة.";
+  });
+  $("pasteBtn").addEventListener("click", function(){
+    var st = $("readStatus");
+    if(navigator.clipboard && navigator.clipboard.readText){
+      navigator.clipboard.readText().then(function(t){
+        if(t){ $("readText").value = t; st.className = "status"; st.textContent = "لصقنا النص، دوس اقرأ الآن."; }
+        else { st.textContent = "الحافظة فاضية، انسخ أي نص الأول."; }
+      }).catch(function(){
+        st.className = "status err";
+        st.textContent = "المتصفح منع اللصق التلقائي. دوس مطولًا في مربع النص واختار لصق.";
+      });
+    } else {
+      st.className = "status err";
+      st.textContent = "دوس مطولًا في مربع النص واختار لصق.";
+    }
+  });
+  $("clearReadBtn").addEventListener("click", function(){
+    $("readText").value = "";
+    if(synth) synth.cancel();
+    $("readStatus").textContent = "";
+    $("readText").focus();
+  });
+
+  /* ---------- speech to text ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var recog = null, listening = false, finalText = "";
+  var transcriptEl = $("transcript"), listenStatus = $("listenStatus");
+
+  function renderTranscript(interim){
+    if(!finalText && !interim){
+      transcriptEl.innerHTML = '<span class="empty">الكلام هيظهر هنا…</span>';
+      return;
+    }
+    transcriptEl.textContent = "";
+    if(finalText) transcriptEl.appendChild(document.createTextNode(finalText));
+    if(interim){
+      var s = document.createElement("span");
+      s.className = "interim";
+      s.textContent = (finalText ? " " : "") + interim;
+      transcriptEl.appendChild(s);
+    }
+  }
+  function setListening(on){
+    listening = on;
+    $("micLabel").textContent = on ? "أوقف الاستماع" : "ابدأ الاستماع";
+    $("micBtn").classList.toggle("recording", on);
+    $("micBtn").classList.toggle("main", !on);
+  }
+  function startListening(){
+    if(!SR){
+      listenStatus.className = "status err";
+      listenStatus.textContent = "المتصفح ده مش بيدعم تحويل الكلام لنص. جرّب متصفح كروم على الموبايل أو الكمبيوتر.";
+      return;
+    }
+    recog = new SR();
+    recog.lang = $("langSel").value;
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.onresult = function(e){
+      var interim = "";
+      for(var i = e.resultIndex; i < e.results.length; i++){
+        var r = e.results[i];
+        if(r.isFinal) finalText += (finalText && !/\s$/.test(finalText) ? " " : "") + r[0].transcript.trim();
+        else interim += r[0].transcript;
+      }
+      renderTranscript(interim);
+    };
+    recog.onerror = function(e){
+      if(e.error === "not-allowed" || e.error === "service-not-allowed"){
+        listenStatus.className = "status err";
+        listenStatus.textContent = "الميكروفون مقفول. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع، وبعدين جرّب تاني.";
+        setListening(false);
+      } else if(e.error === "no-speech"){
+        listenStatus.className = "status";
+        listenStatus.textContent = "لسه مش سامعين كلام… قرّب الموبايل من اللي بيتكلم.";
+      } else if(e.error !== "aborted"){
+        listenStatus.className = "status err";
+        listenStatus.textContent = "حصلت مشكلة في الاستماع (" + e.error + "). دوس ابدأ الاستماع تاني.";
+      }
+    };
+    recog.onend = function(){
+      if(listening){
+        try { recog.start(); } catch(err){ setListening(false); }
+      }
+    };
+    try {
+      recog.start();
+      setListening(true);
+      listenStatus.className = "status";
+      listenStatus.innerHTML = '<span class="pulse-dot"></span>بنسمع دلوقتي… اتكلم براحتك.';
+    } catch(err){
+      listenStatus.className = "status err";
+      listenStatus.textContent = "مقدرناش نشغّل الميكروفون، جرّب تاني.";
+    }
+  }
+  $("micBtn").addEventListener("click", function(){
+    if(listening){
+      setListening(false);
+      if(recog) try { recog.stop(); } catch(e){}
+      listenStatus.className = "status";
+      listenStatus.textContent = "وقفنا الاستماع. الكلام اللي اتكتب موجود تحت.";
+    } else {
+      startListening();
+    }
+  });
+  $("langSel").addEventListener("change", function(){
+    if(listening){
+      setListening(false);
+      if(recog) try { recog.stop(); } catch(e){}
+      setTimeout(startListening, 350);
+    }
+  });
+  $("copyBtn").addEventListener("click", function(){
+    if(!finalText){ listenStatus.textContent = "مفيش كلام مكتوب لسه عشان ننسخه."; return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(finalText).then(function(){
+        listenStatus.className = "status";
+        listenStatus.textContent = "نسخنا الكلام، تقدر تلصقه في أي مكان.";
+      }).catch(function(){
+        listenStatus.className = "status err";
+        listenStatus.textContent = "مقدرناش ننسخ تلقائيًا، حدّد الكلام وانسخه يدويًا.";
+      });
+    }
+  });
+  $("clearListenBtn").addEventListener("click", function(){
+    finalText = "";
+    renderTranscript("");
+  });
+
+  /* ---------- big overlay ---------- */
+  var overlay = $("overlay"), overlayMsg = $("overlayMsg");
+  var alarmTimer = null;
+  function showBig(text, alarm){
+    overlayMsg.textContent = text;
+    overlay.classList.toggle("alarm", !!alarm);
+    overlay.hidden = false;
+    $("overlayClose").focus();
+  }
+  function hideBig(){
+    overlay.hidden = true;
+    overlay.classList.remove("alarm");
+    if(alarmTimer){ clearInterval(alarmTimer); alarmTimer = null; }
+    if(synth) synth.cancel();
+    if(navigator.vibrate) navigator.vibrate(0);
+  }
+  $("overlayClose").addEventListener("click", hideBig);
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && !overlay.hidden) hideBig();
+  });
+
+  /* ---------- phrases ---------- */
+  var PHRASES = {
+    quick: [
+      "أحتاج مساعدة من فضلك",
+      "أنا لا أستطيع الكلام، اقرأ ما أكتبه",
+      "أحتاج ماء من فضلك",
+      "أحتاج دخول الحمام",
+      "أشعر بألم",
+      "اتصل بأهلي من فضلك",
+      "شكرًا جزيلًا لك",
+      "نعم",
+      "لا"
+    ],
+    street: [
+      "أين أقرب محطة مترو؟",
+      "أريد الذهاب إلى هذا العنوان",
+      "كم سعر هذا؟",
+      "من فضلك اكتب لي السعر",
+      "أنا تائه، هل تساعدني؟",
+      "توقف هنا من فضلك"
+    ],
+    doctor: [
+      "عندي ألم هنا",
+      "أحتاج هذا الدواء",
+      "متى آخذ الدواء؟",
+      "أشعر بدوخة",
+      "أحتاج طبيبًا بسرعة"
+    ]
+  };
+  Object.keys(PHRASES).forEach(function(group){
+    var box = document.querySelector('.phrases[data-group="' + group + '"]');
+    PHRASES[group].forEach(function(text){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "phrase" + (text.indexOf("بسرعة") > -1 || text.indexOf("ألم") > -1 ? " urgent" : "");
+      b.textContent = text;
+      b.addEventListener("click", function(){
+        showBig(text, false);
+        speak(text, { rate: 0.95 });
+      });
+      box.appendChild(b);
+    });
+  });
+  function sayCustom(){
+    var text = $("customPhrase").value.trim();
+    if(!text){ $("talkStatus").textContent = "اكتب جملتك الأول."; return; }
+    $("talkStatus").textContent = "";
+    showBig(text, false);
+    speak(text, { rate: 0.95 });
+  }
+  $("sayCustomBtn").addEventListener("click", sayCustom);
+  $("customPhrase").addEventListener("keydown", function(e){
+    if(e.key === "Enter") sayCustom();
+  });
+
+  /* ---------- magnifier ---------- */
+  var stream = null, torchOn = false;
+  $("zoomRange").addEventListener("input", function(){
+    var z = parseFloat(this.value);
+    $("zoomVal").textContent = "×" + z;
+    $("camVideo").style.transform = "scale(" + z + ")";
+  });
+  $("camBtn").addEventListener("click", function(){
+    var st = $("camStatus");
+    if(stream){
+      stream.getTracks().forEach(function(t){ t.stop(); });
+      stream = null; torchOn = false;
+      $("camVideo").srcObject = null;
+      $("camOff").style.display = "flex";
+      $("camOff").textContent = "الكاميرا وقفت";
+      this.textContent = "شغّل الكاميرا";
+      $("torchBtn").disabled = true;
+      st.textContent = "";
+      return;
+    }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      st.className = "status err";
+      st.textContent = "المتصفح ده مش بيدعم تشغيل الكاميرا هنا.";
+      return;
+    }
+    var btn = this;
+    st.className = "status";
+    st.textContent = "بنفتح الكاميرا… اسمح للمتصفح لو طلب إذن.";
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .then(function(s){
+        stream = s;
+        var v = $("camVideo");
+        v.srcObject = s;
+        v.play();
+        $("camOff").style.display = "none";
+        btn.textContent = "أوقف الكاميرا";
+        st.textContent = "الكاميرا شغالة. كبّر بالمنزلق اللي فوق.";
+        var track = s.getVideoTracks()[0];
+        var caps = track.getCapabilities ? track.getCapabilities() : {};
+        $("torchBtn").disabled = !caps.torch;
+      })
+      .catch(function(){
+        st.className = "status err";
+        st.textContent = "مقدرناش نفتح الكاميرا. اسمح للمتصفح باستخدامها من إعدادات الموقع، وبعدين جرّب تاني.";
+      });
+  });
+  $("torchBtn").addEventListener("click", function(){
+    if(!stream) return;
+    torchOn = !torchOn;
+    var track = stream.getVideoTracks()[0];
+    track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function(){
+      $("camStatus").textContent = "الكشاف مش متاح على الجهاز ده.";
+    });
+    this.textContent = torchOn ? "اطفي الكشاف" : "الكشاف";
+  });
+  $("zoomText").addEventListener("input", function(){
+    $("bigTextOut").textContent = this.value.trim() || "النص هيظهر هنا كبير";
+  });
+  $("textZoomRange").addEventListener("input", function(){
+    $("bigTextOut").style.fontSize = this.value + "rem";
+  });
+
+  /* ---------- SOS ---------- */
+  $("sosBtn").addEventListener("click", function(){
+    var msg = "أحتاج مساعدة الآن! من فضلك ساعدني أو اتصل بالإسعاف 123";
+    showBig(msg, true);
+    if(navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+    var shout = function(){
+      speak("أحتاج مساعدة الآن! من فضلك ساعدني أو اتصل بالإسعاف.", { rate: 0.95 });
+    };
+    shout();
+    if(alarmTimer) clearInterval(alarmTimer);
+    alarmTimer = setInterval(function(){
+      if(overlay.hidden){ clearInterval(alarmTimer); alarmTimer = null; return; }
+      shout();
+      if(navigator.vibrate) navigator.vibrate([400, 200, 400]);
+    }, 6000);
+  });
+})();
+</script>
+</body>
+</html>
