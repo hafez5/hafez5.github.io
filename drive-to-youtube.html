@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>من درايف إلى يوتيوب</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<style>
+  :root{--bg:#0b0b10;--card:#17171f;--gold:#d4af37;--txt:#f2f2f2;--mut:#a7a7b3;--red:#ff0033;--green:#2ecc71}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--txt)}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 60px}
+  h1{font-size:30px;margin:8px 0 4px} h1 .g{color:var(--gold)} .sub{color:var(--mut);margin:0 0 22px}
+  .card{background:var(--card);border:1px solid #262633;border-radius:16px;padding:20px;margin-bottom:16px}
+  .step{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:14px}
+  .num{background:var(--gold);color:#111;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;flex:none}
+  button{background:var(--gold);color:#111;border:0;border-radius:10px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed} button.ghost{background:#262633;color:var(--txt)}
+  button.danger{background:var(--red);color:#fff}
+  input,textarea,select{width:100%;background:#101018;border:1px solid #333344;border-radius:10px;color:var(--txt);padding:12px;font-size:16px;margin:6px 0 14px}
+  label{color:var(--mut);font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .vid{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #262633;border-radius:12px;margin-bottom:8px;cursor:pointer}
+  .vid:hover{border-color:var(--gold)} .vid.sel{border-color:var(--gold);background:#1f1c12}
+  .vid img{width:96px;height:54px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+  .vid .n{font-weight:600;word-break:break-all} .vid .m{color:var(--mut);font-size:13px}
+  .bar{height:14px;background:#262633;border-radius:8px;overflow:hidden;margin:10px 0}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red));transition:width .3s}
+  .ok{color:var(--green)} .err{color:#ff6b81} .mut{color:var(--mut)} details{color:var(--mut)} summary{cursor:pointer;color:var(--gold)}
+  code{background:#101018;padding:2px 6px;border-radius:6px;direction:ltr;display:inline-block}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
+  <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
+  <div class="card" style="padding:12px 20px">
+    <span class="mut">النسخة v3 · الأصل الحالي للصفحة:</span>
+    <code id="originNow" dir="ltr">…</code>
+    <div id="originWarn" class="err hide" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card" id="setupCard">
+    <div class="step"><span class="num">⚙</span> إعداد مرة واحدة</div>
+    <label>معرّف عميل OAuth (Client ID) من Google Cloud — يُحفظ في متصفحك فقط</label>
+    <input id="clientId" dir="ltr" placeholder="xxxx.apps.googleusercontent.com">
+    <div class="row"><button id="saveId">حفظ</button><span class="mut" id="idState"></span></div>
+    <details style="margin-top:12px"><summary>إزاي أجيب الـ Client ID؟ (5 دقائق مرة واحدة)</summary>
+      <ol>
+        <li>افتح <code>console.cloud.google.com</code> وأنشئ مشروعًا.</li>
+        <li>فعّل: <b>Google Drive API</b> و <b>YouTube Data API v3</b>.</li>
+        <li>OAuth consent screen: External، وأضف بريدك في Test users.</li>
+        <li>Credentials ← Create OAuth client ID ← نوع <b>Web application</b>.</li>
+        <li>في Authorized JavaScript origins أضف عنوان هذه الصفحة (مثلًا <code>http://localhost:8765</code> أو نطاق استضافتك).</li>
+        <li>انسخ الـ Client ID والصقه فوق. لا تشاركه ولا ترسله في شات.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="step"><span class="num">1</span> تسجيل الدخول بجوجل</div>
+    <div class="row">
+      <button id="loginBtn" disabled>تسجيل الدخول بجوجل</button>
+      <button id="logoutBtn" class="ghost hide">تسجيل الخروج</button>
+      <span id="loginState" class="mut">لم تسجّل بعد</span>
+    </div>
+    <p class="mut" style="font-size:13px">الصلاحيات: الوصول للملف الذي تختاره فقط (drive.file) + رفع يوتيوب فقط. التوكن في ذاكرة الصفحة فقط ويختفي بإغلاقها.</p>
+    <p id="loginErr" class="err" style="font-size:13px"></p>
+  </div>
+
+  <div class="card hide" id="pickCard">
+    <div class="step"><span class="num">2</span> اختر الفيديو من درايف</div>
+    <div class="row">
+      <button id="pickerBtn">اختر من درايف (منتقي جوجل)</button>
+      <button id="listBtn" class="ghost">أو اعرض أحدث الفيديوهات</button>
+    </div>
+    <p class="mut" style="font-size:13px">المنتقي هو الطريقة الأساسية. عرض القائمة يطلب صلاحية قراءة إضافية (drive.readonly) عند الضغط فقط.</p>
+    <div class="row hide" id="searchRow">
+      <input id="q" placeholder="ابحث بالاسم…" style="flex:1;margin:0">
+      <button id="searchBtn" class="ghost">بحث</button>
+    </div>
+    <div id="vids" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card hide" id="metaCard">
+    <div class="step"><span class="num">3</span> بيانات الفيديو والرفع</div>
+    <div id="selInfo" class="mut" style="margin-bottom:10px"></div>
+    <label>العنوان</label><input id="title" maxlength="100">
+    <label>الوصف</label><textarea id="desc" rows="4"></textarea>
+    <label>وسوم (افصل بفاصلة)</label><input id="tags" placeholder="Morgoth, Lord of the Rings">
+    <label>الخصوصية</label>
+    <select id="privacy">
+      <option value="unlisted" selected>غير مدرج (Unlisted) — الافتراضي الآمن</option>
+      <option value="private">خاص (Private)</option>
+      <option value="public">عام (Public)</option>
+    </select>
+    <label id="pubConfirmWrap" class="hide" style="color:#ff6b81">
+      <input type="checkbox" id="pubConfirm" style="width:auto"> أؤكد النشر العام الآن
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button id="uploadBtn">ارفع إلى يوتيوب</button>
+      <button id="cancelBtn" class="danger hide">إلغاء</button>
+    </div>
+    <div class="bar hide" id="barWrap"><i id="bar"></i></div>
+    <div id="status" class="mut"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// v2: تسجيل الدخول بصلاحيات خفيفة فقط — drive.file (غير حساسة) + youtube.upload.
+// صلاحية drive.readonly المقيّدة لا تُطلب إلا عند ضغط «اعرض أحدث الفيديوهات».
+const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
+const READONLY_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+const APP_ID = "1022264492414"; // رقم مشروع Google Cloud (لمنتقي جوجل)
+const API_KEY = ""; // مفتاح Picker من نفس المشروع — يُملأ بعد إنشائه في الكونسول
+const KNOWN_ORIGINS = ["https://muse.ai", "https://hafez5.github.io", "http://localhost:8765"];
+const CHUNK = 8 * 1024 * 1024;
+let token = null, tokenClient = null, readonlyClient = null, selected = null, cancelled = false;
+const $ = id => document.getElementById(id);
+const fmtSize = n => n > 1e9 ? (n/1e9).toFixed(2)+" GB" : n > 1e6 ? (n/1e6).toFixed(1)+" MB" : Math.round(n/1e3)+" KB";
+
+function setStatus(msg, cls){ const s=$("status"); s.textContent=msg; s.className=cls||"mut"; }
+
+function initAuth(){
+  const cid = "1022264492414-0qo1f40a7qnls1go6o2001l3na6lfo3t.apps.googleusercontent.com"; localStorage.setItem("d2y_client_id", cid);
+  $("clientId").value = cid;
+  $("idState").textContent = cid ? "محفوظ ✓" : "";
+  $("loginBtn").disabled = !cid;
+  if(!cid) return;
+  if(!window.google || !google.accounts){ setTimeout(initAuth, 500); return; }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: cid, scope: SCOPES,
+    error_callback: e => { $("loginErr").textContent = "فشل فتح نافذة جوجل (" + (e && e.type ? e.type : "?") + ") — الأصل الحالي: " + location.origin; },
+    callback: r => {
+      if(r.error){ $("loginErr").textContent = "فشل الدخول: " + r.error + (r.error_description ? " — " + r.error_description : "") + " · الأصل: " + location.origin; return; }
+      token = r.access_token;
+      $("loginErr").textContent = "";
+      $("loginState").innerHTML = '<span class="ok">مسجّل ✓</span>';
+      $("logoutBtn").classList.remove("hide");
+      $("pickCard").classList.remove("hide");
+    }
+  });
+  readonlyClient = google.accounts.oauth2.initTokenClient({
+    client_id: cid, scope: SCOPES + " " + READONLY_SCOPE,
+    error_callback: e => { $("vids").innerHTML = '<span class="err">فشل طلب صلاحية القراءة (' + (e && e.type ? e.type : "?") + ')</span>'; },
+    callback: r => {
+      if(r.error){ $("vids").innerHTML = '<span class="err">رفضت جوجل صلاحية القراءة: ' + r.error + '</span>'; return; }
+      token = r.access_token; // توكن أوسع يشمل القراءة؛ الرفع يحتاج إعادة دخول لو انتهى
+      $("searchRow").classList.remove("hide");
+      listVideos("");
+    }
+  });
+}
+$("saveId").onclick = () => {
+  const v = $("clientId").value.trim();
+  if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v)){ $("idState").textContent = "الشكل غير صحيح"; return; }
+  localStorage.setItem("d2y_client_id", v); initAuth();
+};
+$("loginBtn").onclick = () => tokenClient && tokenClient.requestAccessToken({prompt:"select_account"});
+$("logoutBtn").onclick = () => {
+  if(token) google.accounts.oauth2.revoke(token, ()=>{});
+  token = null; selected = null;
+  $("loginState").textContent = "لم تسجّل بعد";
+  $("logoutBtn").classList.add("hide"); $("pickCard").classList.add("hide"); $("metaCard").classList.add("hide");
+};
+
+async function api(url, opts={}){
+  const r = await fetch(url, {...opts, headers:{Authorization:"Bearer "+token, ...(opts.headers||{})}});
+  if(r.status === 401) throw new Error("انتهت الجلسة — سجّل الدخول من جديد");
+  return r;
+}
+
+async function listVideos(q){
+  $("vids").innerHTML = '<span class="mut">جارٍ التحميل…</span>';
+  let query = "mimeType contains 'video/' and trashed=false";
+  if(q) query += " and name contains '" + q.replace(/'/g,"\\'") + "'";
+  const url = "https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime desc&pageSize=30"
+    + "&fields=files(id,name,size,mimeType,modifiedTime,thumbnailLink)&q=" + encodeURIComponent(query);
+  const r = await api(url);
+  if(!r.ok){ $("vids").innerHTML = '<span class="err">خطأ درايف: '+r.status+'</span>'; return; }
+  const files = (await r.json()).files || [];
+  if(!files.length){ $("vids").innerHTML = '<span class="mut">لا فيديوهات مطابقة</span>'; return; }
+  $("vids").innerHTML = "";
+  for(const f of files){
+    const d = document.createElement("div"); d.className = "vid";
+    d.innerHTML = (f.thumbnailLink ? '<img src="'+f.thumbnailLink+'" alt="">' : '<img alt="">')
+      + '<div><div class="n"></div><div class="m">'+fmtSize(+f.size||0)+' · '
+      + new Date(f.modifiedTime).toLocaleDateString("ar-EG")+'</div></div>';
+    d.querySelector(".n").textContent = f.name;
+    d.onclick = () => {
+      document.querySelectorAll(".vid").forEach(x=>x.classList.remove("sel"));
+      d.classList.add("sel");
+      selectFile(f);
+    };
+    $("vids").appendChild(d);
+  }
+}
+
+function selectFile(f){
+  selected = f;
+  $("metaCard").classList.remove("hide");
+  $("selInfo").textContent = "المختار: " + f.name + " (" + fmtSize(+f.size||0) + ")";
+  if(!$("title").value) $("title").value = f.name.replace(/\.[^.]+$/,"").slice(0,100);
+  $("metaCard").scrollIntoView({behavior:"smooth"});
+}
+
+// منتقي جوجل الرسمي: الملف المختار يصبح متاحًا بصلاحية drive.file الخفيفة.
+function openPicker(){
+  if(!API_KEY){
+    $("vids").innerHTML = '<span class="err">مفتاح منتقي جوجل غير مضبوط بعد في هذه النسخة — استخدم «اعرض أحدث الفيديوهات» مؤقتًا.</span>';
+    return;
+  }
+  if(!window.gapi || !gapi.load){ $("vids").innerHTML = '<span class="mut">جارٍ تحميل المنتقي…</span>'; setTimeout(openPicker, 600); return; }
+  gapi.load("picker", () => {
+    const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+      .setMimeTypes("video/*").setIncludeFolders(true).setSelectFolderEnabled(false);
+    new google.picker.PickerBuilder()
+      .addView(view)
+      .setOAuthToken(token)
+      .setDeveloperKey(API_KEY)
+      .setAppId(APP_ID)
+      .setCallback(async data => {
+        if(data.action !== google.picker.Action.PICKED) return;
+        const doc = data.docs[0];
+        let f = {id: doc.id, name: doc.name, size: doc.sizeBytes, mimeType: doc.mimeType};
+        if(!f.size || !f.mimeType){
+          const r = await api("https://www.googleapis.com/drive/v3/files/" + doc.id + "?fields=id,name,size,mimeType");
+          if(r.ok) f = await r.json();
+        }
+        selectFile(f);
+      })
+      .build().setVisible(true);
+  });
+}
+$("pickerBtn").onclick = openPicker;
+$("listBtn").onclick = () => readonlyClient && readonlyClient.requestAccessToken({prompt:""});
+$("searchBtn").onclick = () => listVideos($("q").value.trim());
+$("q").onkeydown = e => { if(e.key==="Enter") listVideos($("q").value.trim()); };
+$("privacy").onchange = () => $("pubConfirmWrap").classList.toggle("hide", $("privacy").value!=="public");
+
+async function upload(){
+  if(!selected) return setStatus("اختر فيديو أولًا","err");
+  const title = $("title").value.trim();
+  if(!title) return setStatus("العنوان مطلوب","err");
+  const privacy = $("privacy").value;
+  if(privacy==="public" && !$("pubConfirm").checked)
+    return setStatus("النشر العام يحتاج تأكيدك الصريح أولًا","err");
+  cancelled = false;
+  $("uploadBtn").disabled = true; $("cancelBtn").classList.remove("hide");
+  $("barWrap").classList.remove("hide");
+  try{
+    const size = +selected.size;
+    const meta = {snippet:{title, description:$("desc").value,
+        tags:$("tags").value.split(",").map(s=>s.trim()).filter(Boolean), categoryId:"24"},
+      status:{privacyStatus:privacy, selfDeclaredMadeForKids:false}};
+    setStatus("فتح جلسة الرفع…");
+    const init = await api("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-Upload-Content-Type":selected.mimeType,
+               "X-Upload-Content-Length":String(size)},
+      body:JSON.stringify(meta)});
+    if(!init.ok) throw new Error("رفض يوتيوب بدء الرفع: "+init.status+" "+(await init.text()).slice(0,200));
+    const session = init.headers.get("Location");
+    let offset = 0, videoId = null;
+    while(offset < size){
+      if(cancelled) throw new Error("أُلغي الرفع");
+      const end = Math.min(offset + CHUNK, size);
+      setStatus("نقل "+fmtSize(offset)+" من "+fmtSize(size)+"…");
+      const dl = await api("https://www.googleapis.com/drive/v3/files/"+selected.id+"?alt=media",
+        {headers:{Range:"bytes="+offset+"-"+(end-1)}});
+      if(!dl.ok && dl.status!==206) throw new Error("خطأ قراءة درايف: "+dl.status);
+      let buf = await dl.arrayBuffer();
+      if(buf.byteLength > end-offset) buf = buf.slice(offset, end); // درايف تجاهل Range
+      for(let attempt=0;;attempt++){
+        const up = await fetch(session,{method:"PUT",
+          headers:{"Content-Range":"bytes "+offset+"-"+(end-1)+"/"+size}, body:buf});
+        if(up.status===308){ offset = end; break; }
+        if(up.ok){ videoId = (await up.json()).id; offset = size; break; }
+        if(attempt>=3) throw new Error("خطأ رفع يوتيوب: "+up.status);
+        await new Promise(r=>setTimeout(r, 2000*(attempt+1)));
+        // تحقق من الموضع عند يوتيوب قبل الإعادة
+        const probe = await fetch(session,{method:"PUT",headers:{"Content-Range":"bytes */"+size}});
+        const range = probe.headers.get("Range");
+        if(range) offset = parseInt(range.split("-")[1],10)+1;
+        break;
+      }
+      $("bar").style.width = Math.round(offset/size*100)+"%";
+    }
+    setStatus("تم الرفع ✓ ("+privacy+") — https://youtu.be/"+videoId, "ok");
+  }catch(e){ setStatus(e.message, "err"); }
+  $("uploadBtn").disabled = false; $("cancelBtn").classList.add("hide");
+}
+$("uploadBtn").onclick = upload;
+$("cancelBtn").onclick = () => { cancelled = true; };
+window.addEventListener("load", () => {
+  $("originNow").textContent = location.origin;
+  if(!KNOWN_ORIGINS.includes(location.origin)){
+    const w = $("originWarn");
+    w.classList.remove("hide");
+    w.textContent = "تنبيه: هذا الأصل غير مسجل في Google Cloud بعد، وتسجيل جوجل سيرفضه. صوّر هذه الشاشة وأرسلها لريو.";
+  }
+  setTimeout(initAuth, 600);
+});
+</script>
+</body>
+</html>
