@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v3 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v4 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -123,44 +123,50 @@ const fmtSize = n => n > 1e9 ? (n/1e9).toFixed(2)+" GB" : n > 1e6 ? (n/1e6).toFi
 
 function setStatus(msg, cls){ const s=$("status"); s.textContent=msg; s.className=cls||"mut"; }
 
+const CLIENT_ID = "1022264492414-0qo1f40a7qnls1go6o2001l3na6lfo3t.apps.googleusercontent.com";
+// v4: تدفق إعادة توجيه كامل بدل نافذة GIS المنبثقة — صفحة accounts.google.com/gsi
+// البيضاء على أندرويد كانت صفحة relay لا تعود للصفحة الأم. التوجيه يلغيها تمامًا.
+function startAuth(scope, purpose){
+  sessionStorage.setItem("d2y_purpose", purpose);
+  const u = "https://accounts.google.com/o/oauth2/v2/auth"
+    + "?client_id=" + encodeURIComponent(CLIENT_ID)
+    + "&redirect_uri=" + encodeURIComponent(location.origin + location.pathname)
+    + "&response_type=token"
+    + "&scope=" + encodeURIComponent(scope)
+    + "&prompt=select_account"
+    + "&include_granted_scopes=true"
+    + "&state=" + purpose;
+  location.href = u;
+}
+function handleReturn(){
+  if(!location.hash.includes("access_token") && !location.hash.includes("error")) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname);
+  const purpose = sessionStorage.getItem("d2y_purpose") || h.get("state") || "login";
+  sessionStorage.removeItem("d2y_purpose");
+  if(h.get("error")){ $("loginErr").textContent = "فشل الدخول: " + h.get("error"); return; }
+  token = h.get("access_token");
+  $("loginErr").textContent = "";
+  $("loginState").innerHTML = '<span class="ok">مسجّل ✓</span>';
+  $("logoutBtn").classList.remove("hide");
+  $("pickCard").classList.remove("hide");
+  if(purpose === "list"){ $("searchRow").classList.remove("hide"); listVideos(""); }
+}
 function initAuth(){
-  const cid = "1022264492414-0qo1f40a7qnls1go6o2001l3na6lfo3t.apps.googleusercontent.com"; localStorage.setItem("d2y_client_id", cid);
-  $("clientId").value = cid;
-  $("idState").textContent = cid ? "محفوظ ✓" : "";
-  $("loginBtn").disabled = !cid;
-  if(!cid) return;
-  if(!window.google || !google.accounts){ setTimeout(initAuth, 500); return; }
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: cid, scope: SCOPES,
-    error_callback: e => { $("loginErr").textContent = "فشل فتح نافذة جوجل (" + (e && e.type ? e.type : "?") + ") — الأصل الحالي: " + location.origin; },
-    callback: r => {
-      if(r.error){ $("loginErr").textContent = "فشل الدخول: " + r.error + (r.error_description ? " — " + r.error_description : "") + " · الأصل: " + location.origin; return; }
-      token = r.access_token;
-      $("loginErr").textContent = "";
-      $("loginState").innerHTML = '<span class="ok">مسجّل ✓</span>';
-      $("logoutBtn").classList.remove("hide");
-      $("pickCard").classList.remove("hide");
-    }
-  });
-  readonlyClient = google.accounts.oauth2.initTokenClient({
-    client_id: cid, scope: SCOPES + " " + READONLY_SCOPE,
-    error_callback: e => { $("vids").innerHTML = '<span class="err">فشل طلب صلاحية القراءة (' + (e && e.type ? e.type : "?") + ')</span>'; },
-    callback: r => {
-      if(r.error){ $("vids").innerHTML = '<span class="err">رفضت جوجل صلاحية القراءة: ' + r.error + '</span>'; return; }
-      token = r.access_token; // توكن أوسع يشمل القراءة؛ الرفع يحتاج إعادة دخول لو انتهى
-      $("searchRow").classList.remove("hide");
-      listVideos("");
-    }
-  });
+  localStorage.setItem("d2y_client_id", CLIENT_ID);
+  $("clientId").value = CLIENT_ID;
+  $("idState").textContent = "محفوظ ✓";
+  $("loginBtn").disabled = false;
+  handleReturn();
 }
 $("saveId").onclick = () => {
   const v = $("clientId").value.trim();
   if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v)){ $("idState").textContent = "الشكل غير صحيح"; return; }
   localStorage.setItem("d2y_client_id", v); initAuth();
 };
-$("loginBtn").onclick = () => tokenClient && tokenClient.requestAccessToken({prompt:"select_account"});
+$("loginBtn").onclick = () => startAuth(SCOPES, "login");
 $("logoutBtn").onclick = () => {
-  if(token) google.accounts.oauth2.revoke(token, ()=>{});
+  if(token && window.google && google.accounts) google.accounts.oauth2.revoke(token, ()=>{});
   token = null; selected = null;
   $("loginState").textContent = "لم تسجّل بعد";
   $("logoutBtn").classList.add("hide"); $("pickCard").classList.add("hide"); $("metaCard").classList.add("hide");
@@ -235,7 +241,7 @@ function openPicker(){
   });
 }
 $("pickerBtn").onclick = openPicker;
-$("listBtn").onclick = () => readonlyClient && readonlyClient.requestAccessToken({prompt:""});
+$("listBtn").onclick = () => startAuth(SCOPES + " " + READONLY_SCOPE, "list");
 $("searchBtn").onclick = () => listVideos($("q").value.trim());
 $("q").onkeydown = e => { if(e.key==="Enter") listVideos($("q").value.trim()); };
 $("privacy").onchange = () => $("pubConfirmWrap").classList.toggle("hide", $("privacy").value!=="public");
