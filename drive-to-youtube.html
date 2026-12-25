@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v8 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v9 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -105,8 +105,8 @@
     <div class="bar hide" id="barWrap"><i id="bar"></i></div>
     <div id="status" class="mut"></div>
     <hr style="border-color:#262633;margin:18px 0">
-    <label>رابط الخادم الوسيط (Cloudflare Worker) — مرة واحدة ويُحفظ في متصفحك</label>
-    <input id="workerUrl" dir="ltr" placeholder="https://drive-to-youtube.xxx.workers.dev">
+    <label>رابط الخادم الوسيط (Cloudflare Worker) — مضمّن جاهزًا، لا تحتاج نسخه أو لصقه</label>
+    <input id="workerUrl" dir="ltr" value="https://drive-to-youtube.hafez777000.workers.dev">
     <label>سر الخادم (اختياري، لو عيّنته في إعدادات الخادم)</label>
     <input id="workerSecret" dir="ltr" type="password" placeholder="اختياري">
     <div class="row">
@@ -477,8 +477,10 @@ $("cancelBtn").onclick = () => { cancelled = true; if(currentXhr) currentXhr.abo
 
 // v8: خادم وسيط مجاني (Cloudflare Worker) ينقل في الخلفية — الصفحة تتقفل عادي
 // ونت الموبايل لا يُستخدم في النقل. التوكن يروح لخادم المستخدم نفسه فقط.
+// v9: رابط الخادم مضمّن افتراضيًا — المستخدم لا ينسخه ولا يلصقه أبدًا.
+const DEFAULT_WORKER_URL = "https://drive-to-youtube.hafez777000.workers.dev";
 let serverPoll = null;
-function workerBase(){ return $("workerUrl").value.trim().replace(/\/+$/,""); }
+function workerBase(){ return ($("workerUrl").value.trim() || DEFAULT_WORKER_URL).replace(/\/+$/,""); }
 function workerHeaders(){
   const h = {"Content-Type":"application/json"};
   const s = $("workerSecret").value.trim();
@@ -513,7 +515,7 @@ async function pollServerJob(){
 async function uploadViaServer(){
   if(!selected) return setStatus("اختر فيديو أولًا","err");
   if(!token) return setStatus("سجّل الدخول أولًا","err");
-  if(!workerBase()) return setStatus("الصق رابط الخادم الوسيط أولًا (إعداد مرة واحدة)","err");
+  if(!workerBase()) return setStatus("رابط الخادم الوسيط غير مضبوط","err");
   const title = $("title").value.trim();
   if(!title) return setStatus("العنوان مطلوب","err");
   const privacy = $("privacy").value;
@@ -549,7 +551,7 @@ window.addEventListener("load", () => {
     w.textContent = "تنبيه: هذا الأصل غير مسجل في Google Cloud بعد، وتسجيل جوجل سيرفضه. صوّر هذه الشاشة وأرسلها لريو.";
   }
   setTimeout(initAuth, 600);
-  $("workerUrl").value = localStorage.getItem("d2y_worker_url") || "";
+  $("workerUrl").value = localStorage.getItem("d2y_worker_url") || DEFAULT_WORKER_URL;
   $("workerSecret").value = localStorage.getItem("d2y_worker_secret") || "";
   if(localStorage.getItem("d2y_job")){
     $("metaCard").classList.remove("hide");
