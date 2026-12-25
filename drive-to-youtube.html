@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v7 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v8 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -104,6 +104,16 @@
     </div>
     <div class="bar hide" id="barWrap"><i id="bar"></i></div>
     <div id="status" class="mut"></div>
+    <hr style="border-color:#262633;margin:18px 0">
+    <label>رابط الخادم الوسيط (Cloudflare Worker) — مرة واحدة ويُحفظ في متصفحك</label>
+    <input id="workerUrl" dir="ltr" placeholder="https://drive-to-youtube.xxx.workers.dev">
+    <label>سر الخادم (اختياري، لو عيّنته في إعدادات الخادم)</label>
+    <input id="workerSecret" dir="ltr" type="password" placeholder="اختياري">
+    <div class="row">
+      <button id="serverBtn">ارفع عبر الخادم — تقدر تقفل الصفحة</button>
+      <span class="mut" style="font-size:13px">الخادم ينقل في الخلفية بسرعته، ونت موبايلك لا يُستخدم في النقل.</span>
+    </div>
+    <div id="serverStatus" class="mut" style="margin-top:10px"></div>
   </div>
 </div>
 
@@ -464,6 +474,73 @@ async function upload(){
 }
 $("uploadBtn").onclick = upload;
 $("cancelBtn").onclick = () => { cancelled = true; if(currentXhr) currentXhr.abort(); };
+
+// v8: خادم وسيط مجاني (Cloudflare Worker) ينقل في الخلفية — الصفحة تتقفل عادي
+// ونت الموبايل لا يُستخدم في النقل. التوكن يروح لخادم المستخدم نفسه فقط.
+let serverPoll = null;
+function workerBase(){ return $("workerUrl").value.trim().replace(/\/+$/,""); }
+function workerHeaders(){
+  const h = {"Content-Type":"application/json"};
+  const s = $("workerSecret").value.trim();
+  if(s) h["X-Secret"] = s;
+  return h;
+}
+function showServerJob(j){
+  const el = $("serverStatus");
+  if(j.state === "done"){
+    el.innerHTML = '<span class="ok">تم الرفع عبر الخادم ✓</span> https://youtu.be/' + j.videoId;
+    localStorage.removeItem("d2y_job");
+    if(serverPoll){ clearInterval(serverPoll); serverPoll = null; }
+  }else if(j.state === "failed"){
+    el.innerHTML = '<span class="err">فشل النقل عبر الخادم: ' + (j.error || "") + '</span>';
+    localStorage.removeItem("d2y_job");
+    if(serverPoll){ clearInterval(serverPoll); serverPoll = null; }
+  }else{
+    const pct = j.size ? Math.floor(j.offset/j.size*100) : 0;
+    el.textContent = "الخادم ينقل في الخلفية: " + fmtSize(j.offset) + " من " + fmtSize(j.size)
+      + " (" + pct + "٪) — تقدر تقفل الصفحة، وارجع هنا في أي وقت لمعرفة الحالة."
+      + (j.error ? " آخر تعثّر: " + j.error : "");
+  }
+}
+async function pollServerJob(){
+  const saved = localStorage.getItem("d2y_job");
+  if(!saved || !workerBase()) return;
+  try{
+    const r = await fetch(workerBase() + "/jobs/" + saved, {headers: workerHeaders()});
+    if(r.ok) showServerJob(await r.json());
+  }catch(_){ /* الخادم لا يرد الآن — النقل نفسه لا يتأثر */ }
+}
+async function uploadViaServer(){
+  if(!selected) return setStatus("اختر فيديو أولًا","err");
+  if(!token) return setStatus("سجّل الدخول أولًا","err");
+  if(!workerBase()) return setStatus("الصق رابط الخادم الوسيط أولًا (إعداد مرة واحدة)","err");
+  const title = $("title").value.trim();
+  if(!title) return setStatus("العنوان مطلوب","err");
+  const privacy = $("privacy").value;
+  if(privacy==="public" && !$("pubConfirm").checked)
+    return setStatus("النشر العام يحتاج تأكيدك الصريح أولًا","err");
+  localStorage.setItem("d2y_worker_url", workerBase());
+  localStorage.setItem("d2y_worker_secret", $("workerSecret").value.trim());
+  $("serverBtn").disabled = true;
+  $("serverStatus").textContent = "إرسال المهمة للخادم…";
+  try{
+    const r = await fetch(workerBase() + "/jobs", {method:"POST", headers: workerHeaders(),
+      body: JSON.stringify({token, fileId: selected.id, size: +selected.size,
+        mimeType: selected.mimeType || "", title, description: $("desc").value,
+        tags: $("tags").value.split(",").map(s=>s.trim()).filter(Boolean), privacy})});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(j.error || ("الخادم رد " + r.status));
+    localStorage.setItem("d2y_job", j.id);
+    showServerJob(j);
+    if(serverPoll) clearInterval(serverPoll);
+    serverPoll = setInterval(pollServerJob, 10000);
+  }catch(e){
+    $("serverStatus").innerHTML = '<span class="err">تعذّر إرسال المهمة: ' + e.message
+      + ' — تأكد من رابط الخادم وأنه منشور.</span>';
+  }
+  $("serverBtn").disabled = false;
+}
+$("serverBtn").onclick = uploadViaServer;
 window.addEventListener("load", () => {
   $("originNow").textContent = location.origin;
   if(!KNOWN_ORIGINS.includes(location.origin)){
@@ -472,6 +549,13 @@ window.addEventListener("load", () => {
     w.textContent = "تنبيه: هذا الأصل غير مسجل في Google Cloud بعد، وتسجيل جوجل سيرفضه. صوّر هذه الشاشة وأرسلها لريو.";
   }
   setTimeout(initAuth, 600);
+  $("workerUrl").value = localStorage.getItem("d2y_worker_url") || "";
+  $("workerSecret").value = localStorage.getItem("d2y_worker_secret") || "";
+  if(localStorage.getItem("d2y_job")){
+    $("metaCard").classList.remove("hide");
+    pollServerJob();
+    serverPoll = setInterval(pollServerJob, 10000);
+  }
 });
 </script>
 </body>
