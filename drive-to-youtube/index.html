@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive to YouTube — من درايف إلى يوتيوب</title>
+<meta name="description" content="Drive to YouTube transfers a video you choose from your Google Drive to your own YouTube channel, without downloading it to your device first.">
+<style>
+  :root{--bg:#0b0b10;--card:#17171f;--gold:#d4af37;--txt:#f2f2f2;--mut:#a7a7b3}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--txt);line-height:1.8}
+  .wrap{max-width:820px;margin:0 auto;padding:32px 16px 60px}
+  h1{font-size:34px;margin:8px 0 4px} h1 .g{color:var(--gold)} h2{color:var(--gold);margin-top:28px}
+  .sub{color:var(--mut);font-size:18px}
+  .card{background:var(--card);border:1px solid #262633;border-radius:16px;padding:20px 24px;margin:18px 0}
+  a{color:var(--gold)} .btn{display:inline-block;background:var(--gold);color:#111;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;margin:10px 0}
+  .en{direction:ltr;text-align:left} .mut{color:var(--mut)} footer{margin-top:36px;color:var(--mut);font-size:14px}
+  ol li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
+  <p class="sub">Drive to YouTube — انقل فيديو تختاره من Google Drive إلى قناتك على YouTube مباشرة، من غير ما تنزّله على جهازك الأول.</p>
+
+  <a class="btn" href="../drive-to-youtube.html">افتح التطبيق — Open the app</a>
+
+  <div class="card">
+    <h2>بيعمل إيه؟</h2>
+    <ol>
+      <li>تسجّل دخولك بحساب جوجل صاحب القناة، وتختار الإيميل بنفسك.</li>
+      <li>تختار الفيديو من درايف (منتقي جوجل الرسمي، أو قائمة أحدث الفيديوهات).</li>
+      <li>تكتب العنوان والوصف والوسوم وتختار الخصوصية — الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</li>
+      <li>النقل يتم مباشرة من المتصفح، أو عبر خادم وسيط يكمل في الخلفية حتى لو قفلت الصفحة.</li>
+    </ol>
+    <p class="mut">التطبيق لا ينشر أي فيديو علنًا من نفسه؛ النشر العام يحتاج تأكيدك الصريح، ومراجعة الفيديو في YouTube Studio بعد الرفع تظل خطوتك أنت.</p>
+  </div>
+
+  <div class="card en">
+    <h2>What is Drive to YouTube?</h2>
+    <p>Drive to YouTube is a small web tool that transfers a video <b>you select</b> from your own Google Drive to <b>your own</b> YouTube channel, without downloading the file to your device first. You sign in with the Google account that owns the channel, pick the video, set its title, description, tags and privacy (Unlisted by default), and the transfer runs either directly in your browser or through a relay server that keeps working in the background after you close the page.</p>
+    <p>Why the app asks for Google permissions:</p>
+    <ul>
+      <li><b>Google Drive (drive.file)</b> — to let you pick a video with Google's official file picker and read that chosen file for the transfer.</li>
+      <li><b>Google Drive read-only (drive.readonly, optional)</b> — only if you press “show my latest videos”, to list your recent videos so you can choose one.</li>
+      <li><b>YouTube upload (youtube.upload)</b> — to upload the chosen video to your channel with the metadata you entered.</li>
+    </ul>
+    <p>The app never publishes a video publicly on its own, never reads files you did not choose, and does not sell or share your data. See the <a href="privacy.html">Privacy Policy</a> for details.</p>
+  </div>
+
+  <footer>
+    <a href="privacy.html">سياسة الخصوصية — Privacy Policy</a> ·
+    <a href="terms.html">الشروط — Terms of Service</a> ·
+    للتواصل: <a href="mailto:hafez777000@gmail.com">hafez777000@gmail.com</a>
+  </footer>
+</div>
+</body>
+</html>
