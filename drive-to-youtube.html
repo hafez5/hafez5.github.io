@@ -179,6 +179,12 @@ function handleReturn(){
   if(!location.hash.includes("access_token") && !location.hash.includes("error")) return;
   const h = new URLSearchParams(location.hash.slice(1));
   // v10: دخول من تطبيق أندرويد الخاص — رجّع التوكن للتطبيق مباشرة
+  if((h.get("state")||"").startsWith("barqgram")){
+    // v11: دخول جوجل المباشر من تطبيق برق جرام — رجّع التوكن للتطبيق
+    location.href = "barqgram://auth" + location.hash;
+    document.body.innerHTML = '<p style="font-family:sans-serif;text-align:center;margin-top:40vh">جارٍ الرجوع لبرق جرام… لو ما رجعش، اضغط <a href="barqgram://auth'+location.hash+'">هنا</a></p>';
+    return;
+  }
   if((h.get("state")||"").startsWith("app")){
     location.href = "drive2yt://auth" + location.hash;
     document.body.innerHTML = '<p style="font-family:sans-serif;text-align:center;margin-top:40vh">جارٍ الرجوع للتطبيق… لو ما رجعش، اضغط <a href="drive2yt://auth'+location.hash+'">هنا</a></p>';
