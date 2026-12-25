@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v5 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v6 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -72,10 +72,10 @@
   <div class="card hide" id="pickCard">
     <div class="step"><span class="num">2</span> اختر الفيديو من درايف</div>
     <div class="row">
-      <button id="listBtn">اعرض أحدث الفيديوهات</button>
-      <button id="pickerBtn" class="ghost">أو اختر من درايف (منتقي جوجل)</button>
+      <button id="pickerBtn">اختر من درايف (منتقي جوجل)</button>
+      <button id="listBtn" class="ghost">أو اعرض أحدث الفيديوهات</button>
     </div>
-    <p class="mut" style="font-size:13px">عرض القائمة يطلب صلاحية قراءة إضافية (drive.readonly) عند الضغط فقط، وبنفس حساب الدخول. في شاشة جوجل علّم على <b>«اختيار الكل»</b> ثم «متابعة» — من غير تعليم خانة Google Drive هترجع الصلاحية ناقصة ويظهر خطأ عدم صلاحية.</p>
+    <p class="mut" style="font-size:13px">المنتقي هو الخيار الأول: يفتح ملفات حساب الدخول نفسه وتختار الفيديو بنفسك. عرض القائمة بديل يطلب صلاحية قراءة إضافية (drive.readonly) عند الضغط فقط، وبنفس حساب الدخول. في شاشة جوجل علّم على <b>«اختيار الكل»</b> ثم «متابعة» — من غير تعليم خانة Google Drive هترجع الصلاحية ناقصة ويظهر خطأ عدم صلاحية.</p>
     <div class="row hide" id="searchRow">
       <input id="q" placeholder="ابحث بالاسم…" style="flex:1;margin:0">
       <button id="searchBtn" class="ghost">بحث</button>
@@ -109,6 +109,7 @@
 
 <script>
 "use strict";
+// v6: منتقي جوجل هو الخيار الأول، بعرض فيديوهات فقط وأصل الصفحة صراحة.
 // v5: إصلاح خطأ عدم صلاحية «اعرض أحدث الفيديوهات». السبب: إعادة التوجيه كانت
 // بـ prompt=select_account فممكن اختيار حساب غير حساب الدخول، وموافقة جوجل
 // الجزئية ممكن ترجع توكن من غير drive.readonly لو خانة درايف غير معلّمة.
@@ -117,7 +118,7 @@
 const SCOPES = "openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
 const READONLY_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const APP_ID = "1022264492414"; // رقم مشروع Google Cloud (لمنتقي جوجل)
-const API_KEY = ""; // مفتاح Picker من نفس المشروع — يُملأ بعد إنشائه في الكونسول
+const API_KEY = "AIzaSyCX-Josnrxx8t-5X2LWp47xvMDW38Y5Wmc"; // مفتاح Picker مقيّد بموقع hafez5.github.io وواجهة Picker فقط
 const KNOWN_ORIGINS = ["https://muse.ai", "https://hafez5.github.io", "http://localhost:8765"];
 const CHUNK = 8 * 1024 * 1024;
 let token = null, tokenClient = null, readonlyClient = null, selected = null, cancelled = false;
@@ -264,20 +265,40 @@ function openPicker(){
   }
   if(!window.gapi || !gapi.load){ $("vids").innerHTML = '<span class="mut">جارٍ تحميل المنتقي…</span>'; setTimeout(openPicker, 600); return; }
   gapi.load("picker", () => {
-    const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
-      .setMimeTypes("video/*").setIncludeFolders(true).setSelectFolderEnabled(false);
+    const mine = new google.picker.DocsView(google.picker.ViewId.DOCS_VIDEOS)
+      .setIncludeFolders(true).setSelectFolderEnabled(false).setOwnedByMe(true);
+    mine.setLabel("فيديوهاتي");
+    const shared = new google.picker.DocsView(google.picker.ViewId.DOCS_VIDEOS)
+      .setIncludeFolders(true).setSelectFolderEnabled(false).setOwnedByMe(false);
+    shared.setLabel("مشاركة معي");
     new google.picker.PickerBuilder()
-      .addView(view)
+      .addView(mine)
+      .addView(shared)
       .setOAuthToken(token)
       .setDeveloperKey(API_KEY)
       .setAppId(APP_ID)
+      .setOrigin(location.origin)
+      .setLocale("ar")
+      .setTitle("اختر فيديو من Google Drive")
       .setCallback(async data => {
         if(data.action !== google.picker.Action.PICKED) return;
-        const doc = data.docs[0];
+        const doc = data.docs && data.docs[0];
+        if(!doc || !doc.id){
+          $("vids").innerHTML = '<span class="err">لم يرجع المنتقي ملفًا صالحًا — جرّب الاختيار مرة أخرى.</span>';
+          return;
+        }
         let f = {id: doc.id, name: doc.name, size: doc.sizeBytes, mimeType: doc.mimeType};
         if(!f.size || !f.mimeType){
-          const r = await api("https://www.googleapis.com/drive/v3/files/" + doc.id + "?fields=id,name,size,mimeType");
-          if(r.ok) f = await r.json();
+          const r = await api("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(doc.id) + "?fields=id,name,size,mimeType");
+          if(!r.ok){
+            $("vids").innerHTML = '<span class="err">اخترت الملف، لكن تعذّرت قراءة بياناته من درايف ('+r.status+'). سجّل بنفس الحساب صاحب الملف أو المشارك معه ثم جرّب تاني.</span>';
+            return;
+          }
+          f = await r.json();
+        }
+        if(!f.mimeType || !f.mimeType.startsWith("video/")){
+          $("vids").innerHTML = '<span class="err">الملف المختار ليس فيديو.</span>';
+          return;
         }
         selectFile(f);
       })
