@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v9 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v10 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -178,6 +178,12 @@ async function showEmail(){
 function handleReturn(){
   if(!location.hash.includes("access_token") && !location.hash.includes("error")) return;
   const h = new URLSearchParams(location.hash.slice(1));
+  // v10: دخول من تطبيق أندرويد الخاص — رجّع التوكن للتطبيق مباشرة
+  if((h.get("state")||"").startsWith("app")){
+    location.href = "drive2yt://auth" + location.hash;
+    document.body.innerHTML = '<p style="font-family:sans-serif;text-align:center;margin-top:40vh">جارٍ الرجوع للتطبيق… لو ما رجعش، اضغط <a href="drive2yt://auth'+location.hash+'">هنا</a></p>';
+    return;
+  }
   history.replaceState(null, "", location.pathname);
   const purpose = sessionStorage.getItem("d2y_purpose") || h.get("state") || "login";
   sessionStorage.removeItem("d2y_purpose");
