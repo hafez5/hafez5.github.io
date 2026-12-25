@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v6 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v7 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -109,6 +109,10 @@
 
 <script>
 "use strict";
+// v7: إصلاح توقف الرفع على صفر. السبب: حلقة إعادة المحاولة كانت تنكسر (break)
+// بعد أول فشل في رفع الجزء ثم تعيد الحلقة الخارجية نفس الجزء للأبد بصمت، فلا
+// خطأ يظهر ولا تقدّم. الآن: إعادة محاولة حقيقية بعدد محدود، خطأ يوتيوب/درايف
+// التفصيلي يظهر، أجزاء 2MB، وتقدّم حي أثناء التنزيل والرفع عبر XHR مع السرعة.
 // v6: منتقي جوجل هو الخيار الأول، بعرض فيديوهات فقط وأصل الصفحة صراحة.
 // v5: إصلاح خطأ عدم صلاحية «اعرض أحدث الفيديوهات». السبب: إعادة التوجيه كانت
 // بـ prompt=select_account فممكن اختيار حساب غير حساب الدخول، وموافقة جوجل
@@ -120,7 +124,7 @@ const READONLY_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const APP_ID = "1022264492414"; // رقم مشروع Google Cloud (لمنتقي جوجل)
 const API_KEY = "AIzaSyCX-Josnrxx8t-5X2LWp47xvMDW38Y5Wmc"; // مفتاح Picker مقيّد بموقع hafez5.github.io وواجهة Picker فقط
 const KNOWN_ORIGINS = ["https://muse.ai", "https://hafez5.github.io", "http://localhost:8765"];
-const CHUNK = 8 * 1024 * 1024;
+const CHUNK = 2 * 1024 * 1024; // 2MB: تقدّم ظاهر سريع على شبكة الهاتف، ومضاعف 256KB كما يشترط يوتيوب
 let token = null, tokenClient = null, readonlyClient = null, selected = null, cancelled = false;
 const $ = id => document.getElementById(id);
 const fmtSize = n => n > 1e9 ? (n/1e9).toFixed(2)+" GB" : n > 1e6 ? (n/1e6).toFixed(1)+" MB" : Math.round(n/1e3)+" KB";
@@ -317,6 +321,35 @@ $("searchBtn").onclick = () => listVideos($("q").value.trim());
 $("q").onkeydown = e => { if(e.key==="Enter") listVideos($("q").value.trim()); };
 $("privacy").onchange = () => $("pubConfirmWrap").classList.toggle("hide", $("privacy").value!=="public");
 
+let currentXhr = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function xhrReq(method, url, opts = {}){
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(); currentXhr = x;
+    x.open(method, url, true);
+    x.responseType = opts.responseType || "";
+    x.timeout = opts.timeout || 180000;
+    for(const k in (opts.headers || {})) x.setRequestHeader(k, opts.headers[k]);
+    if(opts.onProgress){
+      if(opts.progressKind === "up") x.upload.onprogress = e => opts.onProgress(e.loaded);
+      else x.onprogress = e => opts.onProgress(e.loaded);
+    }
+    x.onload = () => { currentXhr = null; resolve(x); };
+    x.onerror = () => { currentXhr = null; reject(new Error("انقطع الاتصال بالشبكة")); };
+    x.ontimeout = () => { currentXhr = null; reject(new Error("انتهت مهلة الاتصال — الشبكة بطيئة جدًا")); };
+    x.onabort = () => { currentXhr = null; reject(new Error("أُلغي الرفع")); };
+    x.send(opts.body || null);
+  });
+}
+function errBody(x){
+  try{
+    const t = x.responseType === "arraybuffer"
+      ? new TextDecoder().decode(x.response) : (x.responseText || "");
+    const j = JSON.parse(t);
+    return (j.error && (j.error.message || j.error.status)) || t.slice(0, 200);
+  }catch(_){ return ""; }
+}
+
 async function upload(){
   if(!selected) return setStatus("اختر فيديو أولًا","err");
   const title = $("title").value.trim();
@@ -324,53 +357,113 @@ async function upload(){
   const privacy = $("privacy").value;
   if(privacy==="public" && !$("pubConfirm").checked)
     return setStatus("النشر العام يحتاج تأكيدك الصريح أولًا","err");
+  const size = +selected.size;
+  if(!size) return setStatus("حجم الفيديو غير معروف — اختره من جديد","err");
   cancelled = false;
   $("uploadBtn").disabled = true; $("cancelBtn").classList.remove("hide");
-  $("barWrap").classList.remove("hide");
+  $("barWrap").classList.remove("hide"); $("bar").style.width = "0%";
+  let wake = null;
+  try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); }catch(_){}
   try{
-    const size = +selected.size;
     const meta = {snippet:{title, description:$("desc").value,
         tags:$("tags").value.split(",").map(s=>s.trim()).filter(Boolean), categoryId:"24"},
       status:{privacyStatus:privacy, selfDeclaredMadeForKids:false}};
     setStatus("فتح جلسة الرفع…");
     const init = await api("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",{
       method:"POST",
-      headers:{"Content-Type":"application/json","X-Upload-Content-Type":selected.mimeType,
+      headers:{"Content-Type":"application/json",
+               "X-Upload-Content-Type":selected.mimeType || "application/octet-stream",
                "X-Upload-Content-Length":String(size)},
       body:JSON.stringify(meta)});
     if(!init.ok) throw new Error("رفض يوتيوب بدء الرفع: "+init.status+" "+(await init.text()).slice(0,200));
     const session = init.headers.get("Location");
+    if(!session) throw new Error("يوتيوب لم يرجّع رابط جلسة الرفع");
     let offset = 0, videoId = null;
+    const t0 = Date.now();
+    const show = (phase, doneBytes) => {
+      const pct = Math.min(100, Math.floor(doneBytes/size*100));
+      $("bar").style.width = pct + "%";
+      const secs = Math.max(1, (Date.now()-t0)/1000);
+      const speed = offset > 0 ? " · " + fmtSize(offset/secs) + "/ث" : "";
+      setStatus(phase + " " + fmtSize(Math.min(doneBytes,size)) + " من " + fmtSize(size)
+        + " (" + pct + "٪)" + speed + " — سيب الصفحة مفتوحة");
+    };
     while(offset < size){
       if(cancelled) throw new Error("أُلغي الرفع");
       const end = Math.min(offset + CHUNK, size);
-      setStatus("نقل "+fmtSize(offset)+" من "+fmtSize(size)+"…");
-      const dl = await api("https://www.googleapis.com/drive/v3/files/"+selected.id+"?alt=media",
-        {headers:{Range:"bytes="+offset+"-"+(end-1)}});
-      if(!dl.ok && dl.status!==206) throw new Error("خطأ قراءة درايف: "+dl.status);
-      let buf = await dl.arrayBuffer();
-      if(buf.byteLength > end-offset) buf = buf.slice(offset, end); // درايف تجاهل Range
-      for(let attempt=0;;attempt++){
-        const up = await fetch(session,{method:"PUT",
-          headers:{"Content-Range":"bytes "+offset+"-"+(end-1)+"/"+size}, body:buf});
-        if(up.status===308){ offset = end; break; }
-        if(up.ok){ videoId = (await up.json()).id; offset = size; break; }
-        if(attempt>=3) throw new Error("خطأ رفع يوتيوب: "+up.status);
-        await new Promise(r=>setTimeout(r, 2000*(attempt+1)));
-        // تحقق من الموضع عند يوتيوب قبل الإعادة
-        const probe = await fetch(session,{method:"PUT",headers:{"Content-Range":"bytes */"+size}});
-        const range = probe.headers.get("Range");
-        if(range) offset = parseInt(range.split("-")[1],10)+1;
-        break;
+      // ١) تنزيل الجزء من درايف مع تقدّم حي وإعادة محاولة محدودة
+      let buf = null, lastErr = null;
+      for(let attempt = 0; attempt < 3 && !buf; attempt++){
+        try{
+          const dl = await xhrReq("GET",
+            "https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(selected.id)+"?alt=media",
+            {headers:{Authorization:"Bearer "+token, Range:"bytes="+offset+"-"+(end-1)},
+             responseType:"arraybuffer", progressKind:"down",
+             onProgress: loaded => show("تنزيل من درايف:", offset + Math.min(loaded, end-offset))});
+          if(dl.status !== 200 && dl.status !== 206)
+            throw new Error("خطأ قراءة درايف "+dl.status+": "+errBody(dl));
+          buf = dl.response;
+          if(buf.byteLength > end-offset) buf = buf.slice(offset, end); // درايف تجاهل Range وأرسل الكل
+          if(buf.byteLength !== end-offset)
+            throw new Error("حجم الجزء المنزّل غير متوقع ("+buf.byteLength+" بدل "+(end-offset)+")");
+        }catch(e){
+          if(cancelled) throw e;
+          lastErr = e; buf = null;
+          if(attempt < 2) await sleep(2000*(attempt+1));
+        }
       }
-      $("bar").style.width = Math.round(offset/size*100)+"%";
+      if(!buf) throw lastErr || new Error("فشل تنزيل الجزء من درايف");
+      // ٢) رفع الجزء ليوتيوب: إعادة محاولة حقيقية، والخطأ يظهر بدل الدوران الصامت
+      let done = false; lastErr = null;
+      for(let attempt = 0; attempt < 4 && !done; attempt++){
+        try{
+          const up = await xhrReq("PUT", session,
+            {headers:{"Content-Type":selected.mimeType || "application/octet-stream",
+                      "Content-Range":"bytes "+offset+"-"+(end-1)+"/"+size},
+             body:buf, progressKind:"up",
+             onProgress: loaded => show("رفع ليوتيوب:", offset + Math.min(loaded, end-offset))});
+          if(up.status === 308){
+            const r = up.getResponseHeader("Range");
+            offset = r ? parseInt(r.split("-")[1],10)+1 : end;
+            done = true;
+          }else if(up.status >= 200 && up.status < 300){
+            videoId = JSON.parse(up.responseText).id; offset = size; done = true;
+          }else{
+            throw new Error("خطأ رفع يوتيوب "+up.status+": "+errBody(up));
+          }
+        }catch(e){
+          if(cancelled) throw e;
+          lastErr = e;
+          // اسأل يوتيوب كم وصل فعلًا قبل أي إعادة
+          try{
+            const probe = await xhrReq("PUT", session,
+              {headers:{"Content-Range":"bytes */"+size}, timeout:60000});
+            if(probe.status >= 200 && probe.status < 300){
+              videoId = JSON.parse(probe.responseText).id; offset = size; done = true; break;
+            }
+            const r = probe.getResponseHeader("Range");
+            if(r){
+              const got = parseInt(r.split("-")[1],10)+1;
+              if(got > offset){ offset = got; done = true; break; }
+            }
+          }catch(_){ /* الاستعلام نفسه فشل — نكمل إعادة المحاولة */ }
+          if(attempt < 3){
+            setStatus("تعثّر جزء ("+lastErr.message+") — إعادة المحاولة "+(attempt+2)+" من 4…", "err");
+            await sleep(2000*(attempt+1));
+          }
+        }
+      }
+      if(!done) throw lastErr || new Error("فشل رفع الجزء ليوتيوب");
+      show("نقل:", offset);
     }
+    $("bar").style.width = "100%";
     setStatus("تم الرفع ✓ ("+privacy+") — https://youtu.be/"+videoId, "ok");
   }catch(e){ setStatus(e.message, "err"); }
+  if(wake) try{ await wake.release(); }catch(_){}
   $("uploadBtn").disabled = false; $("cancelBtn").classList.add("hide");
 }
 $("uploadBtn").onclick = upload;
-$("cancelBtn").onclick = () => { cancelled = true; };
+$("cancelBtn").onclick = () => { cancelled = true; if(currentXhr) currentXhr.abort(); };
 window.addEventListener("load", () => {
   $("originNow").textContent = location.origin;
   if(!KNOWN_ORIGINS.includes(location.origin)){
