@@ -36,7 +36,7 @@
   <h1>من <span class="g">درايف</span> إلى يوتيوب</h1>
   <p class="sub">اختر فيديو من Google Drive وارفعه لقناتك مباشرة من المتصفح — من غير تنزيل. الافتراضي دائمًا <b>غير مدرج (Unlisted)</b>.</p>
   <div class="card" style="padding:12px 20px">
-    <span class="mut">النسخة v4 · الأصل الحالي للصفحة:</span>
+    <span class="mut">النسخة v5 · الأصل الحالي للصفحة:</span>
     <code id="originNow" dir="ltr">…</code>
     <div id="originWarn" class="err hide" style="margin-top:6px"></div>
   </div>
@@ -65,17 +65,17 @@
       <button id="logoutBtn" class="ghost hide">تسجيل الخروج</button>
       <span id="loginState" class="mut">لم تسجّل بعد</span>
     </div>
-    <p class="mut" style="font-size:13px">الصلاحيات: الوصول للملف الذي تختاره فقط (drive.file) + رفع يوتيوب فقط. التوكن في ذاكرة الصفحة فقط ويختفي بإغلاقها.</p>
+    <p class="mut" style="font-size:13px">الصلاحيات: الوصول للملف الذي تختاره فقط (drive.file) + رفع يوتيوب فقط، وإيميلك يظهر هنا للتأكد من الحساب. التوكن في ذاكرة الصفحة فقط ويختفي بإغلاقها.</p>
     <p id="loginErr" class="err" style="font-size:13px"></p>
   </div>
 
   <div class="card hide" id="pickCard">
     <div class="step"><span class="num">2</span> اختر الفيديو من درايف</div>
     <div class="row">
-      <button id="pickerBtn">اختر من درايف (منتقي جوجل)</button>
-      <button id="listBtn" class="ghost">أو اعرض أحدث الفيديوهات</button>
+      <button id="listBtn">اعرض أحدث الفيديوهات</button>
+      <button id="pickerBtn" class="ghost">أو اختر من درايف (منتقي جوجل)</button>
     </div>
-    <p class="mut" style="font-size:13px">المنتقي هو الطريقة الأساسية. عرض القائمة يطلب صلاحية قراءة إضافية (drive.readonly) عند الضغط فقط.</p>
+    <p class="mut" style="font-size:13px">عرض القائمة يطلب صلاحية قراءة إضافية (drive.readonly) عند الضغط فقط، وبنفس حساب الدخول. في شاشة جوجل علّم على <b>«اختيار الكل»</b> ثم «متابعة» — من غير تعليم خانة Google Drive هترجع الصلاحية ناقصة ويظهر خطأ عدم صلاحية.</p>
     <div class="row hide" id="searchRow">
       <input id="q" placeholder="ابحث بالاسم…" style="flex:1;margin:0">
       <button id="searchBtn" class="ghost">بحث</button>
@@ -109,9 +109,12 @@
 
 <script>
 "use strict";
-// v2: تسجيل الدخول بصلاحيات خفيفة فقط — drive.file (غير حساسة) + youtube.upload.
-// صلاحية drive.readonly المقيّدة لا تُطلب إلا عند ضغط «اعرض أحدث الفيديوهات».
-const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
+// v5: إصلاح خطأ عدم صلاحية «اعرض أحدث الفيديوهات». السبب: إعادة التوجيه كانت
+// بـ prompt=select_account فممكن اختيار حساب غير حساب الدخول، وموافقة جوجل
+// الجزئية ممكن ترجع توكن من غير drive.readonly لو خانة درايف غير معلّمة.
+// الحل: طلب الصلاحية بنفس الحساب (prompt=consent + login_hint)، فحص الصلاحيات
+// الممنوحة فعليًا عند الرجوع، وعرض إيميل الحساب المسجّل للتأكد.
+const SCOPES = "openid email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.upload";
 const READONLY_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const APP_ID = "1022264492414"; // رقم مشروع Google Cloud (لمنتقي جوجل)
 const API_KEY = ""; // مفتاح Picker من نفس المشروع — يُملأ بعد إنشائه في الكونسول
@@ -128,15 +131,34 @@ const CLIENT_ID = "1022264492414-0qo1f40a7qnls1go6o2001l3na6lfo3t.apps.googleuse
 // البيضاء على أندرويد كانت صفحة relay لا تعود للصفحة الأم. التوجيه يلغيها تمامًا.
 function startAuth(scope, purpose){
   sessionStorage.setItem("d2y_purpose", purpose);
-  const u = "https://accounts.google.com/o/oauth2/v2/auth"
+  let u = "https://accounts.google.com/o/oauth2/v2/auth"
     + "?client_id=" + encodeURIComponent(CLIENT_ID)
     + "&redirect_uri=" + encodeURIComponent(location.origin + location.pathname)
     + "&response_type=token"
     + "&scope=" + encodeURIComponent(scope)
-    + "&prompt=select_account"
     + "&include_granted_scopes=true"
     + "&state=" + purpose;
+  if(purpose === "list"){
+    // نفس حساب الدخول حتمًا: لا اختيار حساب من جديد، فقط شاشة موافقة بالصلاحية الإضافية
+    u += "&prompt=consent";
+    const email = sessionStorage.getItem("d2y_email");
+    if(email) u += "&login_hint=" + encodeURIComponent(email);
+  }else{
+    u += "&prompt=select_account";
+  }
   location.href = u;
+}
+async function showEmail(){
+  try{
+    const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo",
+      {headers:{Authorization:"Bearer "+token}});
+    if(!r.ok) return;
+    const me = await r.json();
+    if(me.email){
+      sessionStorage.setItem("d2y_email", me.email);
+      $("loginState").innerHTML = '<span class="ok">مسجّل ✓</span> <span dir="ltr">'+me.email+'</span>';
+    }
+  }catch(e){ /* عرض الإيميل تحسين فقط، لا يكسر الدخول */ }
 }
 function handleReturn(){
   if(!location.hash.includes("access_token") && !location.hash.includes("error")) return;
@@ -144,13 +166,27 @@ function handleReturn(){
   history.replaceState(null, "", location.pathname);
   const purpose = sessionStorage.getItem("d2y_purpose") || h.get("state") || "login";
   sessionStorage.removeItem("d2y_purpose");
-  if(h.get("error")){ $("loginErr").textContent = "فشل الدخول: " + h.get("error"); return; }
+  if(h.get("error")){
+    $("loginErr").textContent = "فشل الدخول: " + h.get("error")
+      + (h.get("error_description") ? " — " + h.get("error_description") : "");
+    return;
+  }
   token = h.get("access_token");
+  const granted = h.get("scope") || "";
+  sessionStorage.setItem("d2y_scopes", granted);
   $("loginErr").textContent = "";
   $("loginState").innerHTML = '<span class="ok">مسجّل ✓</span>';
   $("logoutBtn").classList.remove("hide");
   $("pickCard").classList.remove("hide");
-  if(purpose === "list"){ $("searchRow").classList.remove("hide"); listVideos(""); }
+  showEmail();
+  if(purpose === "list"){
+    $("searchRow").classList.remove("hide");
+    if(granted && !granted.includes("auth/drive.readonly")){
+      $("vids").innerHTML = '<span class="err">جوجل رجّعت التوكن من غير صلاحية قراءة درايف — خانة Google Drive لم تكن معلّمة في شاشة الموافقة. اضغط «اعرض أحدث الفيديوهات» تاني، وعلّم على «اختيار الكل» قبل «متابعة».</span>';
+      return;
+    }
+    listVideos("");
+  }
 }
 function initAuth(){
   localStorage.setItem("d2y_client_id", CLIENT_ID);
@@ -168,6 +204,7 @@ $("loginBtn").onclick = () => startAuth(SCOPES, "login");
 $("logoutBtn").onclick = () => {
   if(token && window.google && google.accounts) google.accounts.oauth2.revoke(token, ()=>{});
   token = null; selected = null;
+  sessionStorage.removeItem("d2y_email"); sessionStorage.removeItem("d2y_scopes");
   $("loginState").textContent = "لم تسجّل بعد";
   $("logoutBtn").classList.add("hide"); $("pickCard").classList.add("hide"); $("metaCard").classList.add("hide");
 };
@@ -185,7 +222,14 @@ async function listVideos(q){
   const url = "https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime desc&pageSize=30"
     + "&fields=files(id,name,size,mimeType,modifiedTime,thumbnailLink)&q=" + encodeURIComponent(query);
   const r = await api(url);
-  if(!r.ok){ $("vids").innerHTML = '<span class="err">خطأ درايف: '+r.status+'</span>'; return; }
+  if(!r.ok){
+    let detail = "";
+    try{ const e = await r.json(); detail = (e.error && e.error.message) || ""; }catch(_){}
+    $("vids").innerHTML = '<span class="err">خطأ درايف '+r.status+(detail ? ": "+detail : "")
+      + (r.status===403 ? ' — الصلاحية ناقصة: اضغط «اعرض أحدث الفيديوهات» وعلّم على «اختيار الكل» في شاشة جوجل بنفس حساب الدخول.' : "")
+      + '</span>';
+    return;
+  }
   const files = (await r.json()).files || [];
   if(!files.length){ $("vids").innerHTML = '<span class="mut">لا فيديوهات مطابقة</span>'; return; }
   $("vids").innerHTML = "";
@@ -241,7 +285,13 @@ function openPicker(){
   });
 }
 $("pickerBtn").onclick = openPicker;
-$("listBtn").onclick = () => startAuth(SCOPES + " " + READONLY_SCOPE, "list");
+$("listBtn").onclick = () => {
+  const granted = sessionStorage.getItem("d2y_scopes") || "";
+  if(token && granted.includes("auth/drive.readonly")){
+    $("searchRow").classList.remove("hide"); listVideos(""); return;
+  }
+  startAuth(SCOPES + " " + READONLY_SCOPE, "list");
+};
 $("searchBtn").onclick = () => listVideos($("q").value.trim());
 $("q").onkeydown = e => { if(e.key==="Enter") listVideos($("q").value.trim()); };
 $("privacy").onchange = () => $("pubConfirmWrap").classList.toggle("hide", $("privacy").value!=="public");
