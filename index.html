@@ -68,7 +68,7 @@
   .tools{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
   @media(min-width:720px){.tools{grid-template-columns:repeat(5,1fr)}}
   .tool-btn{
-    display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:right;
+    display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:start;
     min-height:104px;padding:16px;border-radius:var(--radius);
     border:2px solid var(--line);background:var(--surface);
   }
@@ -240,6 +240,7 @@
       <button type="button" id="fontDown" aria-label="تصغير الخط">أ−</button>
       <button type="button" id="fontUp" aria-label="تكبير الخط">أ+</button>
       <button type="button" id="contrastBtn" aria-pressed="false">تباين عالي</button>
+      <button type="button" id="langBtn" aria-label="Switch language / تبديل اللغة">English</button>
     </div>
   </div>
 
@@ -420,6 +421,124 @@
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
 
+
+  /* ---------- bilingual AR/EN ---------- */
+  var LANG = "ar";
+  try { LANG = localStorage.getItem("acc-lang") || ((navigator.language||"ar").indexOf("ar")===0 ? "ar" : "en"); } catch(e){}
+  var EN = {
+    "أدوات تساعدك تتواصل":"Tools that help you communicate",
+    "اختار الأداة اللي تناسبك: نسمعك، نقرالك، نتكلم بدالك، أو نكبّر لك أي حاجة.":"Pick the tool that fits you: we listen, read aloud, speak for you, or magnify anything.",
+    "تباين عالي":"High contrast","أ−":"A−","أ+":"A+",
+    "ثبّت التطبيق على موبايلك":"Install the app on your phone",
+    "يبقى على شاشتك الرئيسية ويفتح بضغطة واحدة، من غير ما تدور على اللينك كل مرة.":"It stays on your home screen and opens with one tap, no link hunting.",
+    "تثبيت التطبيق":"Install app","إخفاء":"Hide",
+    "اقرأ لي":"Read to me","للمكفوفين وضعاف البصر":"For blind & low-vision users",
+    "اسمع واكتب":"Listen & write","للصم وضعاف السمع":"For deaf & hard-of-hearing users",
+    "كلّم الناس":"Talk to people","لمن لا يستطيع الكلام":"For people who cannot speak",
+    "كبّر لي":"Magnify","عدسة مكبرة بالكاميرا":"Camera magnifier",
+    "طوارئ":"Emergency","اطلب المساعدة بسرعة":"Ask for help fast",
+    "اقرأ لي بصوت عالي":"Read aloud to me",
+    "الصق أو اكتب أي نص، وهنقراه لك بصوت واضح. تقدر تتحكم في سرعة الكلام.":"Paste or type any text and we will read it in a clear voice. You control the speed.",
+    "النص اللي عايز تسمعه":"Text you want to hear","اكتب أو الصق النص هنا…":"Type or paste text here…",
+    "الصوت":"Voice","الصوت الافتراضي":"Default voice",
+    "سرعة الكلام:":"Speech speed:","عادية":"Normal","بطيئة جدًا":"Very slow","بطيئة":"Slow","سريعة":"Fast","سريعة جدًا":"Very fast",
+    "اقرأ الآن":"Read now","إيقاف مؤقت":"Pause","إيقاف":"Stop","كمّل القراءة":"Resume",
+    "الصق من الحافظة":"Paste from clipboard","امسح النص":"Clear text",
+    "اكتب أو الصق نص الأول، وبعدين دوس اقرأ الآن.":"Type or paste text first, then tap Read now.",
+    "المتصفح ده مش بيدعم القراءة الصوتية. جرّب متصفح كروم.":"This browser does not support text-to-speech. Try Chrome.",
+    "بنقرأ دلوقتي…":"Reading now…","خلصنا القراءة.":"Finished reading.",
+    "حصلت مشكلة أثناء القراءة، جرّب تاني.":"Something went wrong while reading, try again.",
+    "بنكمّل القراءة…":"Resuming…","القراءة واقفة مؤقتًا.":"Reading paused.","وقفنا القراءة.":"Reading stopped.",
+    "لصقنا النص، دوس اقرأ الآن.":"Pasted. Tap Read now.","الحافظة فاضية، انسخ أي نص الأول.":"Clipboard is empty, copy some text first.",
+    "المتصفح منع اللصق التلقائي. دوس مطولًا في مربع النص واختار لصق.":"Browser blocked auto-paste. Long-press the text box and choose Paste.",
+    "دوس مطولًا في مربع النص واختار لصق.":"Long-press the text box and choose Paste.",
+    "وجّه الموبايل ناحية اللي بيكلمك، وكلامه هيظهر مكتوب هنا بخط كبير أول بأول.":"Point the phone at the person speaking; their words appear here in big text, live.",
+    "لغة الكلام":"Speech language","ابدأ الاستماع":"Start listening","أوقف الاستماع":"Stop listening",
+    "انسخ الكلام":"Copy text","امسح":"Clear","الكلام هيظهر هنا…":"Speech will appear here…",
+    "المتصفح ده مش بيدعم تحويل الكلام لنص. جرّب متصفح كروم على الموبايل أو الكمبيوتر.":"This browser does not support speech-to-text. Try Chrome on phone or computer.",
+    "الميكروفون مقفول. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع، وبعدين جرّب تاني.":"Microphone is blocked. Allow it in site settings, then try again.",
+    "لسه مش سامعين كلام… قرّب الموبايل من اللي بيتكلم.":"No speech yet… move the phone closer to the speaker.",
+    "بنسمع دلوقتي… اتكلم براحتك.":"Listening now… speak freely.",
+    "مقدرناش نشغّل الميكروفون، جرّب تاني.":"Could not start the microphone, try again.",
+    "وقفنا الاستماع. الكلام اللي اتكتب موجود تحت.":"Stopped listening. The text is below.",
+    "مفيش كلام مكتوب لسه عشان ننسخه.":"No text yet to copy.",
+    "نسخنا الكلام، تقدر تلصقه في أي مكان.":"Copied — paste it anywhere.",
+    "مقدرناش ننسخ تلقائيًا، حدّد الكلام وانسخه يدويًا.":"Could not copy automatically; select and copy manually.",
+    "دوس على أي جملة: هتتقال بصوت عالي وتظهر بخط كبير عشان اللي قدامك يقراها.":"Tap any phrase: it is spoken aloud and shown in huge text for the person in front of you.",
+    "احتياجات سريعة":"Quick needs","في الشارع والمواصلات":"Street & transport","عند الدكتور":"At the doctor",
+    "أو اكتب جملتك بنفسك":"Or write your own phrase","اكتب هنا اللي عايز تقوله…":"Type what you want to say…",
+    "قولها واعرضها كبيرة":"Say it & show it big","اكتب جملتك الأول.":"Write your phrase first.",
+    "عدسة مكبرة":"Magnifier",
+    "شغّل الكاميرا ووجّهها على أي ورقة أو دواء أو سعر، وكبّر بالمنزلق اللي تحت.":"Turn on the camera, point it at paper, medicine or a price, and zoom with the slider.",
+    "الكاميرا لسه مش شغالة":"Camera is off","الكاميرا وقفت":"Camera stopped",
+    "التكبير:":"Zoom:","شغّل الكاميرا":"Turn camera on","أوقف الكاميرا":"Turn camera off","الكشاف":"Torch","اطفي الكشاف":"Torch off",
+    "المتصفح ده مش بيدعم تشغيل الكاميرا هنا.":"This browser cannot run the camera here.",
+    "بنفتح الكاميرا… اسمح للمتصفح لو طلب إذن.":"Opening camera… allow permission if asked.",
+    "الكاميرا شغالة. كبّر بالمنزلق اللي فوق.":"Camera on. Zoom with the slider above.",
+    "مقدرناش نفتح الكاميرا. اسمح للمتصفح باستخدامها من إعدادات الموقع، وبعدين جرّب تاني.":"Could not open camera. Allow it in site settings, then try again.",
+    "الكشاف مش متاح على الجهاز ده.":"Torch is not available on this device.",
+    "أو كبّر أي نص مكتوب":"Or enlarge any written text","اكتب النص":"Write the text",
+    "اكتب هنا وهيظهر كبير تحت…":"Type here and it appears big below…","حجم الخط":"Font size",
+    "النص هيظهر هنا كبير":"Text appears here, big",
+    "لو محتاج مساعدة فورًا، دوس على الزر الأحمر الكبير: هيعرض رسالة واضحة، وينادي بصوت عالي، ويهز الموبايل.":"If you need help now, tap the big red button: it shows a clear message, calls out loud, and vibrates.",
+    "أحتاج مساعدة الآن":"I need help now","دوس هنا لطلب المساعدة بصوت عالي":"Tap to ask for help out loud",
+    "الإسعاف":"Ambulance","الشرطة":"Police","المطافئ":"Fire brigade",
+    "أرقام الطوارئ دي خاصة بمصر. لو أنت في بلد تانية، اتصل برقم الطوارئ المحلي عندك.":"These emergency numbers are for Egypt. Elsewhere, call your local emergency number.",
+    "ربنا يحفظك ويعينك — الأدوات دي شغالة من متصفحك مباشرة، والميكروفون والكاميرا بيشتغلوا بس لما تدوس عليهم.":"Stay safe — these tools run in your browser; microphone and camera only start when you tap them.",
+    "إغلاق":"Close","ثبّت التطبيق على شاشتك":"Install the app on your screen",
+    "المتصفح ده مش بيعرض زر تثبيت مباشر، بس تقدر تثبته بنفسك في ثواني:":"This browser has no one-tap install, but you can install it yourself in seconds:",
+    "فهمت، شكرًا":"Got it, thanks",
+    "دوس على زر المشاركة في متصفح سفاري (المربع اللي طالع منه سهم لفوق).":"Tap Share in Safari (square with an arrow).",
+    "انزل واختار «إضافة إلى الشاشة الرئيسية».":"Scroll and choose “Add to Home Screen”.",
+    "دوس «إضافة» فوق، وهتلاقي أيقونة التطبيق على شاشتك.":"Tap “Add” — the app icon appears on your screen.",
+    "دوس على النقط التلاتة ⋮ اللي فوق في المتصفح.":"Tap the three dots ⋮ in the browser.",
+    "اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».":"Choose “Install app” or “Add to Home Screen”.",
+    "دوس «تثبيت»، وهتلاقي أيقونة التطبيق على شاشتك.":"Tap “Install” — the app icon appears on your screen.",
+    "دوس على أيقونة التثبيت اللي في شريط العنوان فوق، أو افتح قائمة المتصفح.":"Tap the install icon in the address bar, or open the browser menu.",
+    "اختار «تثبيت مساعدة ذوي الاحتياجات».":"Choose “Install Accessibility Companion”.",
+    "دوس «تثبيت»، وهيفتح التطبيق في نافذة لوحده زي أي برنامج.":"Tap “Install” — it opens in its own window like any app.",
+    "أحتاج مساعدة من فضلك":"I need help, please",
+    "أنا لا أستطيع الكلام، اقرأ ما أكتبه":"I cannot speak, please read what I write",
+    "أحتاج ماء من فضلك":"I need water, please","أحتاج دخول الحمام":"I need the bathroom",
+    "أشعر بألم":"I am in pain","اتصل بأهلي من فضلك":"Please call my family",
+    "شكرًا جزيلًا لك":"Thank you very much","نعم":"Yes","لا":"No",
+    "أين أقرب محطة مترو؟":"Where is the nearest metro station?",
+    "أريد الذهاب إلى هذا العنوان":"I want to go to this address",
+    "كم سعر هذا؟":"How much is this?","من فضلك اكتب لي السعر":"Please write the price for me",
+    "أنا تائه، هل تساعدني؟":"I am lost, can you help me?","توقف هنا من فضلك":"Stop here, please",
+    "عندي ألم هنا":"I have pain here","أحتاج هذا الدواء":"I need this medicine",
+    "متى آخذ الدواء؟":"When do I take the medicine?","أشعر بدوخة":"I feel dizzy",
+    "أحتاج طبيبًا بسرعة":"I need a doctor quickly",
+    "أحتاج مساعدة الآن! من فضلك ساعدني أو اتصل بالإسعاف 123":"I need help now! Please help me or call an ambulance: 123",
+    "أحتاج مساعدة الآن! من فضلك ساعدني أو اتصل بالإسعاف.":"I need help now! Please help me or call an ambulance."
+  };
+  var AR = {}; Object.keys(EN).forEach(function(k){ AR[EN[k]] = k; });
+  function tr(t){ var key = (t||"").trim(); if(!key) return t;
+    if(LANG==="en" && EN[key]) return t.replace(key, EN[key]);
+    if(LANG==="ar" && AR[key]) return t.replace(key, AR[key]);
+    return t; }
+  function translateTree(root){
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false), n;
+    while((n = walker.nextNode())){ if(n.parentNode && n.parentNode.tagName!=="SCRIPT"){ var v=tr(n.nodeValue); if(v!==n.nodeValue) n.nodeValue=v; } }
+    root.querySelectorAll && root.querySelectorAll("[placeholder],[aria-label]").forEach(function(el){
+      if(el.placeholder) el.placeholder = tr(el.placeholder);
+      var a = el.getAttribute("aria-label"); if(a) el.setAttribute("aria-label", tr(a));
+    });
+  }
+  function applyLang(){
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG==="ar" ? "rtl" : "ltr";
+    document.title = LANG==="ar" ? "مساعدة ذوي الاحتياجات" : "Accessibility Companion";
+    $("langBtn").textContent = LANG==="ar" ? "English" : "العربية";
+    translateTree(document.body);
+    try { localStorage.setItem("acc-lang", LANG); } catch(e){}
+  }
+  $("langBtn").addEventListener("click", function(){ LANG = LANG==="ar" ? "en" : "ar"; applyLang(); loadVoices(); });
+  new MutationObserver(function(muts){ muts.forEach(function(m){
+    if(m.type==="childList") m.addedNodes.forEach(function(nd){ if(nd.nodeType===3){ var v2=tr(nd.nodeValue); if(v2!==nd.nodeValue) nd.nodeValue=v2; } else if(nd.nodeType===1) translateTree(nd); });
+    else if(m.type==="characterData"){ var v3=tr(m.target.nodeValue); if(v3!==m.target.nodeValue) m.target.nodeValue=v3; }
+  }); }).observe(document.body, {childList:true, subtree:true, characterData:true});
+
   /* ---------- display settings ---------- */
   var fs = 1;
   function applyFs(){
@@ -449,8 +568,8 @@
     voices = synth.getVoices() || [];
     var sel = $("voiceSel");
     var current = sel.value;
-    sel.innerHTML = '<option value="">الصوت الافتراضي</option>';
-    var arabic = voices.filter(function(v){ return /^ar/i.test(v.lang); });
+    sel.innerHTML = '<option value="">' + (LANG==="ar" ? 'الصوت الافتراضي' : 'Default voice') + '</option>';
+    var arabic = voices.filter(function(v){ return LANG==="ar" ? /^ar/i.test(v.lang) : /^en/i.test(v.lang); });
     var list = arabic.length ? arabic : voices;
     list.forEach(function(v){
       var o = document.createElement("option");
@@ -470,7 +589,7 @@
     if(!synth) return false;
     synth.cancel();
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = opts.lang || "ar-EG";
+    u.lang = opts.lang || (LANG==="ar" ? "ar-EG" : "en-US");
     u.rate = opts.rate || 1;
     var chosen = $("voiceSel").value;
     if(chosen){
@@ -479,7 +598,7 @@
       }
     } else {
       for(var j = 0; j < voices.length; j++){
-        if(/^ar/i.test(voices[j].lang)){ u.voice = voices[j]; u.lang = voices[j].lang; break; }
+        if((LANG==="ar" ? /^ar/i : /^en/i).test(voices[j].lang)){ u.voice = voices[j]; u.lang = voices[j].lang; break; }
       }
     }
     if(opts.onend) u.onend = opts.onend;
@@ -804,6 +923,8 @@
       if(navigator.vibrate) navigator.vibrate([400, 200, 400]);
     }, 6000);
   });
+
+  applyLang();
 
   /* ---------- install the app ---------- */
   var installBar = $("installBar");

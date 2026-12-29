@@ -1,7 +1,7 @@
 {
-  "name": "مساعدة ذوي الاحتياجات",
+  "name": "مساعدة ذوي الاحتياجات | Accessibility Companion",
   "short_name": "مساعدة ذوي الاحتياجات",
-  "description": "رفيق عربي مجاني لذوي الاحتياجات: قراءة صوتية، ترجمة كلام لنص، عبارات جاهزة، عدسة مكبرة، وزر طوارئ.",
+  "description": "رفيق عربي/إنجليزي مجاني لذوي الاحتياجات — Free Arabic/English accessibility companion: text-to-speech, speech-to-text, ready phrases, camera magnifier, emergency button.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
